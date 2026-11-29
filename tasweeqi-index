@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>تسويقي - عقارات مصر | بيع وشراء وإيجار</title>
+<meta name="description" content="تسويقي: منصة عقارات مصرية للبيع والشراء والإيجار في كل محافظات مصر. شقق، فيلات، أراضي، محلات وأكثر.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<style>
+:root{--p:#0e3a53;--p2:#12557a;--a:#0e7490;--bg:#f4f6f8;--card:#fff;--txt:#1f2a33;--mut:#66788a;--bd:#dde5ec;--ok:#15803d;--bad:#b91c1c;--warn:#b45309;--r:14px}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Cairo',sans-serif;background:var(--bg);color:var(--txt);line-height:1.7}
+a{color:var(--p2);text-decoration:none}
+img{max-width:100%}
+.container{max-width:1100px;margin:auto;padding:0 14px}
+header{background:var(--p);color:#fff;position:sticky;top:0;z-index:50;box-shadow:0 2px 8px #0002}
+.nav{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:10px 0}
+.logo{font-size:1.5rem;font-weight:800;color:#fff}
+.logo span{color:#7fd1e8}
+.nav a.nl{color:#dceaf2;font-weight:600;padding:6px 10px;border-radius:8px}
+.nav a.nl:hover{background:#ffffff22}
+.nav .grow{flex:1}
+.btn{display:inline-block;background:var(--a);color:#fff;border:0;border-radius:10px;padding:10px 18px;font-family:inherit;font-size:1rem;font-weight:700;cursor:pointer}
+.btn:hover{filter:brightness(1.1)}
+.btn.sec{background:#fff;color:var(--p);border:1px solid var(--bd)}
+.btn.dark{background:var(--p)}
+.btn.danger{background:var(--bad)}
+.btn.sm{padding:6px 12px;font-size:.9rem}
+.btn[disabled]{opacity:.6;cursor:not-allowed}
+.hero{background:linear-gradient(135deg,var(--p),var(--p2));color:#fff;padding:44px 0 54px;text-align:center}
+.hero h1{font-size:2rem;margin-bottom:8px}
+.hero p{color:#cfe4f0;margin-bottom:22px}
+.searchbox{background:#fff;border-radius:var(--r);padding:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;max-width:900px;margin:auto;box-shadow:0 6px 20px #0003}
+select,input,textarea{width:100%;padding:10px;border:1px solid var(--bd);border-radius:10px;font-family:inherit;font-size:1rem;background:#fff;color:var(--txt)}
+label{font-weight:700;font-size:.92rem;display:block;margin:10px 0 4px}
+section{padding:26px 0}
+h2.sec{font-size:1.35rem;color:var(--p);margin-bottom:14px;display:flex;justify-content:space-between;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:var(--r);overflow:hidden;position:relative;display:flex;flex-direction:column}
+.card .im{height:170px;background:#e3eaf0 center/cover;display:flex;align-items:center;justify-content:center;color:#9db3c2;font-size:2.4rem}
+.card .bd{padding:10px 12px;flex:1}
+.card h3{font-size:1.02rem;margin-bottom:4px}
+.price{color:var(--a);font-weight:800;font-size:1.05rem}
+.mut{color:var(--mut);font-size:.85rem}
+.badge{position:absolute;top:10px;right:10px;background:#f59e0b;color:#fff;font-size:.75rem;font-weight:800;padding:3px 10px;border-radius:20px}
+.badge.type{left:10px;right:auto;background:var(--p)}
+.tag{display:inline-block;background:#e8f2f7;color:var(--p2);border-radius:8px;padding:2px 10px;font-size:.8rem;font-weight:700;margin:2px}
+.govgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+.gov{background:#fff;border:1px solid var(--bd);border-radius:12px;padding:12px;text-align:center;font-weight:700;color:var(--p)}
+.gov:hover{border-color:var(--a)}
+.card.featured{border:2px solid transparent;background:linear-gradient(#fff,#fff) padding-box,linear-gradient(120deg,#f59e0b,#fde68a,#f59e0b) border-box;box-shadow:0 0 16px #f59e0b55;overflow:hidden}
+.card.featured::after{content:'';position:absolute;top:0;left:-60%;width:40%;height:100%;background:linear-gradient(100deg,transparent,#ffffff77,transparent);animation:shine 3.2s linear infinite;pointer-events:none}
+@keyframes shine{to{left:130%}}
+.badge.feat{background:linear-gradient(120deg,#f59e0b,#d97706);animation:pulse 1.8s ease-in-out infinite}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
+.marquee{overflow:hidden;position:relative;border-radius:var(--r)}
+.mtrack{display:flex;gap:14px;width:max-content;animation:marq 35s linear infinite;padding:4px 2px}
+.mtrack .card{min-width:250px;max-width:250px}
+.marquee:hover .mtrack{animation-play-state:paused}
+@keyframes marq{from{transform:translateX(0)}to{transform:translateX(50%)}}
+.fstrip{display:flex;gap:12px;overflow-x:auto;padding:4px 2px 10px;scroll-snap-type:x mandatory}
+.fstrip .card{min-width:230px;max-width:230px;scroll-snap-align:start}
+.gov small{display:block;color:var(--mut);font-weight:400}
+footer{background:var(--p);color:#cfe4f0;padding:26px 0;margin-top:30px}
+footer h4{color:#fff;margin-bottom:6px}
+.fcols{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px}
+.toast{position:fixed;bottom:18px;right:18px;background:var(--p);color:#fff;padding:12px 18px;border-radius:10px;z-index:99;box-shadow:0 4px 14px #0004;max-width:90vw}
+.toast.err{background:var(--bad)}
+.panel{background:#fff;border:1px solid var(--bd);border-radius:var(--r);padding:18px}
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end}
+.pager{display:flex;gap:8px;justify-content:center;margin:18px 0;flex-wrap:wrap}
+.pager button{min-width:38px;padding:6px 10px;border:1px solid var(--bd);background:#fff;border-radius:8px;cursor:pointer;font-family:inherit}
+.pager button.on{background:var(--p);color:#fff;border-color:var(--p)}
+.status{font-size:.78rem;font-weight:800;border-radius:14px;padding:2px 10px}
+.st-pending{background:#fef3c7;color:var(--warn)}.st-approved{background:#dcfce7;color:var(--ok)}
+.st-rejected{background:#fee2e2;color:var(--bad)}.st-paused{background:#e5e7eb;color:#4b5563}
+.gallery{display:grid;grid-template-columns:2fr 1fr;gap:8px}
+.gallery .main{height:340px;border-radius:12px;object-fit:cover;width:100%;background:#e3eaf0}
+.gallery .th{display:grid;gap:8px;align-content:start}
+.gallery .th img{height:78px;width:100%;object-fit:cover;border-radius:8px;cursor:pointer;border:2px solid transparent}
+.gallery .th img.on{border-color:var(--a)}
+.specs{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin:14px 0}
+.spec{background:#f0f5f8;border-radius:10px;padding:10px;text-align:center}
+.spec b{display:block;color:var(--p);font-size:1.1rem}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.tabs button{padding:8px 14px;border:1px solid var(--bd);background:#fff;border-radius:10px;cursor:pointer;font-family:inherit;font-weight:700}
+.tabs button.on{background:var(--p);color:#fff;border-color:var(--p)}
+table{width:100%;border-collapse:collapse;font-size:.92rem}
+th,td{padding:8px;border-bottom:1px solid var(--bd);text-align:right}
+th{background:#f0f5f8}
+.empty{text-align:center;color:var(--mut);padding:40px 0}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{background:#fff;border:1px solid var(--bd);border-radius:20px;padding:4px 14px;cursor:pointer;font-family:inherit}
+.chip:hover{border-color:var(--a)}
+@media(max-width:640px){.gallery{grid-template-columns:1fr}.gallery .main{height:220px}.hero h1{font-size:1.5rem}}
+</style>
+</head>
+<body>
+<header><div class="container nav" id="nav"></div></header>
+<main id="app" class="container"></main>
+<footer><div class="container" id="foot"></div></footer>
+<div id="toastbox"></div>
+<script>
+'use strict';
+// ---------- تهيئة ----------
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const app = document.getElementById('app');
+const PLACEHOLDER = '';
+const PTYPES = ['شقة','فيلا','أرض','محل','مكتب','عمارة','استوديو','شاليه','مزرعة','مخزن','سكن طلابي','أخرى'];
+let SETTINGS = {}, GEO = {govs:[], cities:{}, districts:{}}, SESSION = null, PROFILE = null, MYFAVS = new Set();
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = n => n == null ? '' : new Intl.NumberFormat('ar-EG').format(n) + ' ج.م';
+const dstr = t => new Date(t).toLocaleDateString('ar-EG', {year:'numeric',month:'long',day:'numeric'});
+function toast(msg, err){ const t = document.createElement('div'); t.className = 'toast' + (err ? ' err' : ''); t.textContent = msg;
+  document.getElementById('toastbox').appendChild(t); setTimeout(() => t.remove(), 4200); }
+function imgUrl(path){ return path ? SUPABASE_URL.replace(/\/$/,'') + '/storage/v1/object/public/property-images/' + path : ''; }
+function setting(k, dflt){ const v = SETTINGS[k]; return v === undefined || v === null ? dflt : v; }
+
+async function loadSettings(){
+  const { data } = await sb.from('site_settings').select('key,value');
+  (data || []).forEach(r => SETTINGS[r.key] = r.value);
+}
+async function loadGovs(){
+  if (GEO.govs.length) return GEO.govs;
+  const { data } = await sb.from('governorates').select('id,name_ar').order('id');
+  GEO.govs = data || []; return GEO.govs;
+}
+async function loadCities(gid){
+  if (GEO.cities[gid]) return GEO.cities[gid];
+  const { data } = await sb.from('cities').select('id,name_ar,kind').eq('governorate_id', gid).order('name_ar');
+  GEO.cities[gid] = data || []; return GEO.cities[gid];
+}
+async function loadDistricts(cid){
+  if (GEO.districts[cid]) return GEO.districts[cid];
+  const { data } = await sb.from('districts').select('id,name_ar').eq('city_id', cid).order('name_ar').limit(2000);
+  GEO.districts[cid] = data || []; return GEO.districts[cid];
+}
+async function refreshAuth(){
+  const { data } = await sb.auth.getSession();
+  SESSION = data.session; PROFILE = null;
+  if (SESSION) {
+    const { data: p } = await sb.from('profiles').select('*').eq('id', SESSION.user.id).maybeSingle();
+    PROFILE = p;
+    const { data: f } = await sb.from('favorites').select('property_id');
+    MYFAVS = new Set((f || []).map(x => x.property_id));
+  } else MYFAVS = new Set();
+}
+function isAdmin(){ return PROFILE && PROFILE.role === 'admin' && !PROFILE.is_suspended; }
+
+// ---------- القوائم المنسدلة المتسلسلة ----------
+function geoSelects(prefix, sel){
+  sel = sel || {};
+  const govs = GEO.govs.map(g => `<option value="${g.id}" ${sel.gov==g.id?'selected':''}>${esc(g.name_ar)}</option>`).join('');
+  return `<select id="${prefix}-gov"><option value="">كل المحافظات</option>${govs}</select>
+  <select id="${prefix}-city" disabled><option value="">كل المدن</option></select>
+  <select id="${prefix}-dist" disabled><option value="">كل المناطق</option></select>`;
+}
+async function wireGeoSelects(prefix, onChange){
+  const g = document.getElementById(prefix+'-gov'), c = document.getElementById(prefix+'-city'), d = document.getElementById(prefix+'-dist');
+  g.addEventListener('change', async () => {
+    c.innerHTML = '<option value="">كل المدن</option>'; d.innerHTML = '<option value="">كل المناطق</option>'; d.disabled = true;
+    if (!g.value) { c.disabled = true; onChange && onChange(); return; }
+    const cities = await loadCities(g.value);
+    c.innerHTML = '<option value="">كل المدن</option>' + cities.map(x => `<option value="${x.id}">${esc(x.name_ar)}</option>`).join('');
+    c.disabled = false; onChange && onChange();
+  });
+  c.addEventListener('change', async () => {
+    d.innerHTML = '<option value="">كل المناطق</option>';
+    if (!c.value) { d.disabled = true; onChange && onChange(); return; }
+    const ds = await loadDistricts(c.value);
+    d.innerHTML = '<option value="">كل المناطق</option>' + ds.map(x => `<option value="${x.id}">${esc(x.name_ar)}</option>`).join('');
+    d.disabled = false; onChange && onChange();
+  });
+  d.addEventListener('change', () => onChange && onChange());
+  return {g, c, d};
+}
+async function presetGeo(prefix, gov, city, dist){
+  const sels = {g: document.getElementById(prefix+'-gov'), c: document.getElementById(prefix+'-city'), d: document.getElementById(prefix+'-dist')};
+  if (gov) { sels.g.value = gov; sels.g.dispatchEvent(new Event('change'));
+    await new Promise(r => setTimeout(r, 300));
+    if (city) { sels.c.value = city; sels.c.dispatchEvent(new Event('change'));
+      await new Promise(r => setTimeout(r, 300));
+      if (dist) { sels.d.value = dist; sels.d.dispatchEvent(new Event('change')); } } }
+}
+
+// ---------- الهيدر والفوتر ----------
+function renderNav(){
+  const n = document.getElementById('nav');
+  const logo = esc(setting('logo_text', 'تسويقي'));
+  let links = `<a class="nl" href="#/">الرئيسية</a><a class="nl" href="#/browse">تصفح العقارات</a>
+    <a class="nl" href="#/financing">التمويل العقاري</a><a class="nl" href="#/add">أضف عقارك</a>`;
+  let right;
+  if (SESSION) {
+    right = `<a class="nl" href="#/my">عقاراتي</a><a class="nl" href="#/favorites">المفضلة</a>
+      <a class="nl" href="#/notifications">الإشعارات</a>
+      ${isAdmin() ? '<a class="nl" href="admin.html" style="color:#fbbf24">لوحة الإدارة</a>' : ''}
+      <a class="nl" href="#/account">حسابي</a>
+      <button class="btn sm sec" id="btn-logout">خروج</button>`;
+  } else right = `<a class="nl" href="#/login">تسجيل الدخول</a><a class="btn sm" href="#/signup" style="color:#fff">حساب جديد</a>`;
+  n.innerHTML = `<a class="logo" href="#/">${logo}<span>.</span></a><div class="grow"></div>${links}${right}`;
+  const lo = document.getElementById('btn-logout');
+  if (lo) lo.onclick = async () => { await sb.auth.signOut(); await refreshAuth(); renderNav(); location.hash = '#/'; toast('تم تسجيل الخروج'); };
+}
+function renderFooter(){
+  document.getElementById('foot').innerHTML = `<div class="fcols">
+    <div><h4>${esc(setting('logo_text','تسويقي'))}</h4><p>${esc(setting('footer_about',''))}</p></div>
+    <div><h4>تواصل معنا</h4>
+      <p>هاتف: ${esc(setting('contact_phone',''))}</p>
+      <p>واتساب: ${esc(setting('contact_whatsapp',''))}</p>
+      ${setting('contact_email','') ? `<p>بريد: ${esc(setting('contact_email'))}</p>` : ''}</div>
+    <div><h4>روابط</h4><p><a href="#/financing" style="color:#cfe4f0">التمويل العقاري</a></p>
+      <p><a href="#/privacy" style="color:#cfe4f0">سياسة الخصوصية</a></p>
+      <p><a href="#/terms" style="color:#cfe4f0">شروط الاستخدام</a></p></div>
+  </div><p style="margin-top:14px;font-size:.85rem">© ${new Date().getFullYear()} ${esc(setting('site_name','تسويقي'))} - كل الحقوق محفوظة</p>`;
+}
+
+// ---------- بطاقة عقار ----------
+function propCard(p){
+  const img = p.cover_path ? `style="background-image:url('${imgUrl(p.cover_path)}')"` : '';
+  const fav = MYFAVS.has(p.id) ? '♥' : '♡';
+  return `<div class="card${p.is_featured ? ' featured' : ''}">
+    ${p.is_featured ? '<span class="badge feat">⭐ مميز</span>' : ''}
+    <span class="badge type">${p.listing_type === 'sale' ? 'بيع' : 'إيجار'}</span>
+    <a href="#/property/${p.id}"><div class="im" ${img}>${p.cover_path ? '' : '🏠'}</div></a>
+    <div class="bd">
+      <h3><a href="#/property/${p.id}">${esc(p.title)}</a></h3>
+      <div class="price">${fmt(p.price)}</div>
+      <div class="mut">${esc(p.governorate_name)} - ${esc(p.city_name)}${p.district_name ? ' - ' + esc(p.district_name) : ''}</div>
+      <div class="mut">${esc(p.property_type)}${p.rooms ? ' • ' + p.rooms + ' غرف' : ''}${p.area ? ' • ' + fmtNum(p.area) + ' م²' : ''}</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px">
+        <span class="mut">${dstr(p.created_at)}</span>
+        <button class="chip" data-fav="${p.id}" title="المفضلة" style="font-size:1.1rem">${fav}</button>
+      </div>
+    </div></div>`;
+}
+const fmtNum = n => new Intl.NumberFormat('ar-EG').format(n);
+const waNum = w => { let n = String(w).replace(/\D/g, ''); if (n.startsWith('00')) n = n.slice(2);
+  if (n.startsWith('0')) n = '2' + n; else if (!n.startsWith('20')) n = '20' + n; return n; };
+function bindFavButtons(root){
+  root.querySelectorAll('[data-fav]').forEach(b => b.onclick = async () => {
+    if (!SESSION) { location.hash = '#/login'; return; }
+    const id = b.dataset.fav;
+    if (MYFAVS.has(id)) { await sb.from('favorites').delete().eq('user_id', SESSION.user.id).eq('property_id', id); MYFAVS.delete(id); b.textContent = '♡'; }
+    else { await sb.from('favorites').insert({user_id: SESSION.user.id, property_id: id}); MYFAVS.add(id); b.textContent = '♥'; }
+  });
+}
+
+// ---------- الرئيسية ----------
+async function vHome(){
+  document.title = setting('site_name','تسويقي') + ' - عقارات مصر';
+  app.innerHTML = `
+  <div class="hero" style="margin:0 -14px;padding-right:14px;padding-left:14px">
+    <h1>ابحث عن عقارك في كل مصر</h1>
+    <p>بيع • شراء • إيجار - في ${GEO.govs.length} محافظة</p>
+    <div class="searchbox">
+      ${geoSelects('h')}
+      <select id="h-type"><option value="">بيع أو إيجار</option><option value="sale">بيع</option><option value="rent">إيجار</option></select>
+      <select id="h-ptype"><option value="">نوع العقار</option>${PTYPES.map(t => `<option>${t}</option>`).join('')}</select>
+      <button class="btn" id="h-go">ابحث</button>
+    </div></div>
+  <section><h2 class="sec">⭐ العقارات المميزة <a href="#/browse?featured=1">عرض الكل</a></h2><div class="marquee"><div class="mtrack" id="sec-featured"></div></div></section>
+  <section><h2 class="sec">أحدث العقارات <a href="#/browse">عرض الكل</a></h2><div class="grid" id="sec-latest"></div></section>
+  <section><h2 class="sec">متاحة للتمويل العقاري <a href="#/financing">عرض الكل</a></h2><div class="grid" id="sec-fin"></div></section>
+  <section><h2 class="sec">تصفح المحافظات</h2><div class="govgrid" id="sec-govs"></div></section>
+  <section class="panel" style="text-align:center;margin-bottom:20px">
+    <h2 class="sec" style="justify-content:center">عندك عقار؟</h2>
+    <p class="mut">أضف إعلانك مجانًا ووصل لآلاف الباحثين عن عقارات في كل المحافظات.</p>
+    <a class="btn" href="#/add" style="margin-top:10px">أضف عقارك الآن</a></section>`;
+  await wireGeoSelects('h');
+  document.getElementById('h-go').onclick = () => {
+    const q = new URLSearchParams();
+    const g = document.getElementById('h-gov').value, c = document.getElementById('h-city').value, d = document.getElementById('h-dist').value;
+    if (g) q.set('gov', g); if (c) q.set('city', c); if (d) q.set('dist', d);
+    const t = document.getElementById('h-type').value, pt = document.getElementById('h-ptype').value;
+    if (t) q.set('type', t); if (pt) q.set('ptype', pt);
+    location.hash = '#/browse' + (q.toString() ? '?' + q : '');
+  };
+  const fill = async (sel, q, dup) => {
+    const { data } = await q;
+    const box = document.querySelector(sel);
+    let html = (data && data.length) ? data.map(propCard).join('') : '<p class="empty">لا توجد عقارات بعد</p>';
+    if (dup && data && data.length) { html += html; if (data.length < 4) html += html; }
+    box.innerHTML = html;
+    bindFavButtons(box);
+  };
+  fill('#sec-featured', sb.from('properties_public').select('*').eq('is_featured', true).order('created_at', {ascending:false}).limit(10), true);
+  fill('#sec-latest', sb.from('properties_public').select('*').order('created_at', {ascending:false}).limit(8));
+  fill('#sec-fin', sb.from('properties_public').select('*').eq('financing_available', true).order('created_at', {ascending:false}).limit(4));
+  document.getElementById('sec-govs').innerHTML = GEO.govs.map(g =>
+    `<a class="gov" href="#/gov/${g.id}">${esc(g.name_ar)}</a>`).join('');
+}
+
+// ---------- التصفح والبحث ----------
+const PAGE = 12;
+async function vBrowse(params){
+  document.title = 'تصفح العقارات - ' + setting('site_name','تسويقي');
+  app.innerHTML = `<section><h2 class="sec">تصفح العقارات</h2>
+  <div class="panel"><div class="filters">
+    <div><label>المحافظة / المدينة / المنطقة</label>${geoSelects('f')}</div>
+    <div><label>العملية</label><select id="f-type"><option value="">الكل</option><option value="sale">بيع</option><option value="rent">إيجار</option></select></div>
+    <div><label>نوع العقار</label><select id="f-ptype"><option value="">الكل</option>${PTYPES.map(t => `<option>${t}</option>`).join('')}</select></div>
+    <div><label>أقل سعر</label><input type="number" id="f-pmin" min="0" placeholder="0"></div>
+    <div><label>أعلى سعر</label><input type="number" id="f-pmax" min="0"></div>
+    <div><label>أقل مساحة (م²)</label><input type="number" id="f-amin" min="0"></div>
+    <div><label>أكبر مساحة (م²)</label><input type="number" id="f-amax" min="0"></div>
+    <div><label>الغرف</label><select id="f-rooms"><option value="">الكل</option>${[1,2,3,4,5].map(r => `<option value="${r}">${r}+</option>`).join('')}</select></div>
+    <div><label>الحمامات</label><select id="f-bath"><option value="">الكل</option>${[1,2,3].map(r => `<option value="${r}">${r}+</option>`).join('')}</select></div>
+    <div><label>ترتيب</label><select id="f-sort"><option value="new">الأحدث</option><option value="cheap">الأقل سعرًا</option><option value="exp">الأعلى سعرًا</option></select></div>
+    <div><label>&nbsp;</label><button class="btn" id="f-go">بحث</button></div>
+    <div><label>&nbsp;</label><button class="btn sec" id="f-clear">مسح الفلاتر</button></div>
+  </div></div>
+  <p class="mut" id="f-count" style="margin:12px 0"></p>
+  <div id="f-featwrap" style="display:none;margin-bottom:14px"><h2 class="sec">⭐ إعلانات مميزة</h2><div class="fstrip" id="f-feat"></div></div>
+  <div class="grid" id="f-res"></div>
+  <div class="pager" id="f-pager"></div></section>`;
+  await wireGeoSelects('f');
+  let page = parseInt(params.get('page') || '1');
+  const set = (id, v) => { if (v) document.getElementById(id).value = v; };
+  set('f-type', params.get('type')); set('f-ptype', params.get('ptype'));
+  set('f-pmin', params.get('pmin')); set('f-pmax', params.get('pmax'));
+  set('f-amin', params.get('amin')); set('f-amax', params.get('amax'));
+  set('f-rooms', params.get('rooms')); set('f-bath', params.get('bath')); set('f-sort', params.get('sort'));
+  if (params.get('gov')) await presetGeo('f', params.get('gov'), params.get('city'), params.get('dist'));
+
+  async function run(){
+    let q = applyFilters();
+    const from = (page - 1) * PAGE;
+    q = q.range(from, from + PAGE - 1);
+    // شريط المميز المتحرك فوق النتائج بنفس الفلاتر
+    let fq = sb.from('properties_public').select('*').eq('is_featured', true);
+    const fv = id => document.getElementById(id).value;
+    if (fv('f-gov')) fq = fq.eq('governorate_id', fv('f-gov'));
+    if (fv('f-city')) fq = fq.eq('city_id', fv('f-city'));
+    if (fv('f-type')) fq = fq.eq('listing_type', fv('f-type'));
+    if (fv('f-ptype')) fq = fq.eq('property_type', fv('f-ptype'));
+    fq.limit(12).then(({data: fd}) => {
+      const w = document.getElementById('f-featwrap');
+      if (fd && fd.length && page === 1) { w.style.display = ''; document.getElementById('f-feat').innerHTML = fd.map(propCard).join(''); bindFavButtons(w); }
+      else w.style.display = 'none';
+    });
+    const { data, count, error } = await q;
+    const res = document.getElementById('f-res');
+    if (error) { res.innerHTML = '<p class="empty">حدث خطأ في البحث</p>'; return; }
+    document.getElementById('f-count').textContent = `عدد النتائج: ${fmtNum(count || 0)}`;
+    res.innerHTML = (data && data.length) ? data.map(propCard).join('') : '<p class="empty">لا توجد نتائج مطابقة - جرّب توسيع الفلاتر</p>';
+    bindFavButtons(res);
+    const pages = Math.ceil((count || 0) / PAGE);
+    const pg = document.getElementById('f-pager');
+    pg.innerHTML = '';
+    for (let i = 1; i <= pages && i <= 30; i++) {
+      const b = document.createElement('button'); b.textContent = i; if (i === page) b.className = 'on';
+      b.onclick = () => { page = i; run(); window.scrollTo({top:0}); };
+      pg.appendChild(b);
+    }
+  }
+  function applyFilters(){
+    const val = id => document.getElementById(id).value;
+    let q = sb.from('properties_public').select('*', {count:'exact'});
+    if (val('f-gov')) q = q.eq('governorate_id', val('f-gov'));
+    if (val('f-city')) q = q.eq('city_id', val('f-city'));
+    if (val('f-dist')) q = q.eq('district_id', val('f-dist'));
+    if (val('f-type')) q = q.eq('listing_type', val('f-type'));
+    if (val('f-ptype')) q = q.eq('property_type', val('f-ptype'));
+    if (val('f-pmin')) q = q.gte('price', val('f-pmin'));
+    if (val('f-pmax')) q = q.lte('price', val('f-pmax'));
+    if (val('f-amin')) q = q.gte('area', val('f-amin'));
+    if (val('f-amax')) q = q.lte('area', val('f-amax'));
+    if (val('f-rooms')) q = q.gte('rooms', val('f-rooms'));
+    if (val('f-bath')) q = q.gte('bathrooms', val('f-bath'));
+    if (params.get('featured')) q = q.eq('is_featured', true);
+    if (params.get('fin')) q = q.eq('financing_available', true);
+    const s = val('f-sort');
+    q = q.order('is_featured', {ascending:false});
+    if (s === 'cheap') q = q.order('price', {ascending:true});
+    else if (s === 'exp') q = q.order('price', {ascending:false});
+    else q = q.order('created_at', {ascending:false});
+    return q;
+  }
+  document.getElementById('f-go').onclick = () => { page = 1; run(); };
+  document.getElementById('f-clear').onclick = () => { location.hash = '#/browse'; location.reload(); };
+  await run();
+}
+
+// ---------- صفحة العقار ----------
+async function vProperty(id){
+  const { data: p, error } = await sb.from('properties_public').select('*').eq('id', id).maybeSingle();
+  if (error || !p) { app.innerHTML = '<p class="empty">الإعلان غير موجود أو لم يُعتمد بعد</p>'; return; }
+  document.title = p.title + ' - ' + setting('site_name','تسويقي');
+  const { data: imgs } = await sb.from('property_images').select('storage_path').eq('property_id', id).order('position');
+  const urls = (imgs || []).map(i => imgUrl(i.storage_path));
+  const shareUrl = location.href;
+  const advType = {owner:'مالك', broker:'وسيط', company:'شركة'}[p.advertiser_type] || '';
+  app.innerHTML = `<section>
+  <a href="#/browse" style="font-size:.9rem">‹ عودة للبحث</a>
+  ${p.is_featured ? '<span class="tag" style="background:#f59e0b;color:#fff">إعلان مميز حتى ' + dstr(p.featured_ends_at) + '</span>' : ''}
+  <h1 style="margin:10px 0 4px;font-size:1.5rem">${esc(p.title)}</h1>
+  <p class="mut">${esc(p.governorate_name)} - ${esc(p.city_name)}${p.district_name ? ' - ' + esc(p.district_name) : ''} • نُشر ${dstr(p.created_at)}</p>
+  <div class="gallery" style="margin-top:12px">
+    <img class="main" id="g-main" src="${urls[0] || ''}" alt="${esc(p.title)}" ${urls[0] ? '' : 'style="display:none"'}>
+    <div class="th">${urls.map((u, i) => `<img src="${u}" data-i="${i}" class="${i===0?'on':''}" loading="lazy">`).join('')}</div>
+  </div>
+  ${urls.length ? '' : '<div class="panel empty">لا توجد صور لهذا العقار</div>'}
+  <div class="price" style="font-size:1.6rem;margin:14px 0">${fmt(p.price)} <span class="tag">${p.listing_type === 'sale' ? 'بيع' : 'إيجار'}</span></div>
+  <div class="specs">
+    <div class="spec"><b>${esc(p.property_type)}</b>النوع</div>
+    ${p.area ? `<div class="spec"><b>${fmtNum(p.area)} م²</b>المساحة</div>` : ''}
+    ${p.rooms ? `<div class="spec"><b>${p.rooms}</b>الغرف</div>` : ''}
+    ${p.bathrooms ? `<div class="spec"><b>${p.bathrooms}</b>الحمامات</div>` : ''}
+    ${p.floor != null ? `<div class="spec"><b>${p.floor}</b>الطابق</div>` : ''}
+    <div class="spec"><b>${p.financing_available ? 'متاح' : 'غير متاح'}</b>التمويل العقاري</div>
+  </div>
+  <div class="panel"><h2 class="sec">الوصف</h2><p style="white-space:pre-wrap">${esc(p.description || 'لا يوجد وصف')}</p></div>
+  <div class="panel" style="margin-top:14px"><h2 class="sec">بيانات المعلن</h2>
+    <p><b>${esc(p.advertiser_name)}</b> <span class="tag">${advType}</span></p>
+    <div class="chips" style="margin-top:10px">
+      ${p.phone ? `<a class="btn sm" href="tel:${esc(p.phone)}">اتصال: ${esc(p.phone)}</a>` : ''}
+      ${p.whatsapp ? `<a class="btn sm" style="background:#16a34a" target="_blank" rel="noopener" href="https://wa.me/${waNum(p.whatsapp)}">واتساب</a>` : ''}
+      ${!p.phone && !p.whatsapp ? '<span class="mut">المعلن فضّل عدم إظهار بيانات الاتصال</span>' : ''}
+      <button class="btn sm sec" id="btn-share">مشاركة</button>
+      <button class="btn sm sec" id="btn-fav">${MYFAVS.has(p.id) ? '♥ في المفضلة' : '♡ أضف للمفضلة'}</button>
+      <button class="btn sm sec" id="btn-report" style="color:var(--bad)">إبلاغ</button>
+    </div></div>
+  <div class="panel" id="report-box" style="margin-top:14px;display:none">
+    <label>سبب البلاغ</label>
+    <select id="rep-reason"><option>إعلان مخالف أو احتيالي</option><option>سعر غير حقيقي</option><option>عقار مباع / غير متاح</option><option>صور غير لائقة</option><option>أخرى</option></select>
+    <label>تفاصيل إضافية (اختياري)</label><textarea id="rep-details" rows="2"></textarea>
+    <button class="btn sm danger" id="rep-send" style="margin-top:10px">إرسال البلاغ</button></div>
+  <section><h2 class="sec">عقارات مشابهة</h2><div class="grid" id="sim"></div></section>
+  </section>`;
+  const main = document.getElementById('g-main');
+  document.querySelectorAll('.th img').forEach(t => t.onclick = () => {
+    main.style.display = ''; main.src = t.src;
+    document.querySelectorAll('.th img').forEach(x => x.classList.remove('on')); t.classList.add('on');
+  });
+  document.getElementById('btn-share').onclick = async () => {
+    const data = {title: p.title, text: p.title + ' - ' + fmt(p.price), url: shareUrl};
+    if (navigator.share) { try { await navigator.share(data); } catch(e){} }
+    else { await navigator.clipboard.writeText(shareUrl); toast('تم نسخ رابط الإعلان'); }
+  };
+  document.getElementById('btn-fav').onclick = async (e) => {
+    if (!SESSION) { location.hash = '#/login'; return; }
+    if (MYFAVS.has(p.id)) { await sb.from('favorites').delete().eq('user_id', SESSION.user.id).eq('property_id', p.id); MYFAVS.delete(p.id); e.target.textContent = '♡ أضف للمفضلة'; }
+    else { await sb.from('favorites').insert({user_id: SESSION.user.id, property_id: p.id}); MYFAVS.add(p.id); e.target.textContent = '♥ في المفضلة'; }
+  };
+  document.getElementById('btn-report').onclick = () => {
+    const b = document.getElementById('report-box'); b.style.display = b.style.display === 'none' ? 'block' : 'none'; };
+  document.getElementById('rep-send').onclick = async () => {
+    const { error: e2 } = await sb.from('reports').insert({property_id: p.id,
+      reporter_id: SESSION ? SESSION.user.id : null,
+      reason: document.getElementById('rep-reason').value,
+      details: document.getElementById('rep-details').value || null});
+    if (e2) toast('تعذر إرسال البلاغ', true); else { toast('تم إرسال البلاغ، ستراجعه الإدارة'); document.getElementById('report-box').style.display = 'none'; }
+  };
+  const { data: sim } = await sb.from('properties_public').select('*')
+    .eq('governorate_id', p.governorate_id).eq('listing_type', p.listing_type).neq('id', p.id)
+    .order('is_featured', {ascending:false}).order('created_at', {ascending:false}).limit(4);
+  const sbox = document.getElementById('sim');
+  sbox.innerHTML = (sim && sim.length) ? sim.map(propCard).join('') : '<p class="empty">لا توجد عقارات مشابهة حاليًا</p>';
+  bindFavButtons(sbox);
+}
+
+// ---------- صفحة المحافظة ----------
+async function vGov(id){
+  const { data: g } = await sb.from('governorates').select('name_ar').eq('id', id).maybeSingle();
+  if (!g) { app.innerHTML = '<p class="empty">المحافظة غير موجودة</p>'; return; }
+  document.title = 'عقارات ' + g.name_ar + ' - ' + setting('site_name','تسويقي');
+  const cities = await loadCities(id);
+  const { count } = await sb.from('properties_public').select('*', {count:'exact', head:true}).eq('governorate_id', id);
+  app.innerHTML = `<section><h2 class="sec">عقارات محافظة ${esc(g.name_ar)} <span class="mut">${fmtNum(count || 0)} إعلان</span></h2>
+  <p class="mut">اختر مدينة أو مركزًا للتصفح:</p>
+  <div class="govgrid" style="margin:12px 0">${cities.map(c => `<a class="gov" href="#/browse?gov=${id}&city=${c.id}">${esc(c.name_ar)}<small>${esc(c.kind)}</small></a>`).join('')}</div>
+  <a class="btn" href="#/browse?gov=${id}">كل عقارات ${esc(g.name_ar)}</a></section>`;
+}
+
+// ---------- التمويل العقاري ----------
+async function vFinancing(){
+  document.title = 'التمويل العقاري - ' + setting('site_name','تسويقي');
+  app.innerHTML = `<section><h2 class="sec">التمويل العقاري</h2>
+  <div class="panel"><p style="white-space:pre-wrap">${esc(setting('financing_content',''))}</p></div>
+  <div class="grid" id="fin-grid" style="margin-top:16px"></div></section>`;
+  const { data } = await sb.from('properties_public').select('*').eq('financing_available', true).order('created_at', {ascending:false}).limit(24);
+  const box = document.getElementById('fin-grid');
+  box.innerHTML = (data && data.length) ? data.map(propCard).join('') : '<p class="empty">لا توجد عقارات متاحة للتمويل حاليًا</p>';
+  bindFavButtons(box);
+}
+
+// ---------- الدخول والتسجيل ----------
+function vLogin(){
+  document.title = 'تسجيل الدخول - تسويقي';
+  app.innerHTML = `<section style="max-width:420px;margin:30px auto"><div class="panel">
+  <h2 class="sec">تسجيل الدخول</h2>
+  <label>البريد الإلكتروني</label><input type="email" id="l-email" dir="ltr">
+  <label>كلمة المرور</label><input type="password" id="l-pass" dir="ltr">
+  <button class="btn" id="l-go" style="width:100%;margin-top:14px">دخول</button>
+  <p style="margin-top:12px;font-size:.9rem"><a href="#" id="l-forgot">نسيت كلمة المرور؟</a> • <a href="#/signup">حساب جديد</a></p>
+  </div></section>`;
+  document.getElementById('l-go').onclick = async () => {
+    const { error } = await sb.auth.signInWithPassword({email: document.getElementById('l-email').value.trim(),
+      password: document.getElementById('l-pass').value});
+    if (error) { toast('بيانات الدخول غير صحيحة أو البريد غير مؤكد', true); return; }
+    await refreshAuth(); renderNav(); location.hash = '#/'; toast('أهلًا بك');
+  };
+  document.getElementById('l-forgot').onclick = async (e) => {
+    e.preventDefault();
+    const email = document.getElementById('l-email').value.trim();
+    if (!email) { toast('اكتب بريدك أولًا', true); return; }
+    const { error } = await sb.auth.resetPasswordForEmail(email, {redirectTo: location.origin + location.pathname});
+    toast(error ? 'تعذر الإرسال' : 'أرسلنا رابط إعادة التعيين إلى بريدك', !!error);
+  };
+}
+function vSignup(){
+  document.title = 'حساب جديد - تسويقي';
+  app.innerHTML = `<section style="max-width:420px;margin:30px auto"><div class="panel">
+  <h2 class="sec">إنشاء حساب</h2>
+  <label>الاسم</label><input id="s-name">
+  <label>رقم الهاتف</label><input id="s-phone" dir="ltr" placeholder="01xxxxxxxxx">
+  <label>البريد الإلكتروني</label><input type="email" id="s-email" dir="ltr">
+  <label>كلمة المرور (٦ أحرف على الأقل)</label><input type="password" id="s-pass" dir="ltr">
+  <button class="btn" id="s-go" style="width:100%;margin-top:14px">تسجيل</button>
+  <p style="margin-top:12px;font-size:.9rem">عندك حساب؟ <a href="#/login">سجّل الدخول</a></p>
+  </div></section>`;
+  document.getElementById('s-go').onclick = async () => {
+    const name = document.getElementById('s-name').value.trim(), phone = document.getElementById('s-phone').value.trim();
+    const email = document.getElementById('s-email').value.trim(), pass = document.getElementById('s-pass').value;
+    if (!name || !email || pass.length < 6) { toast('أكمل البيانات بشكل صحيح', true); return; }
+    const { error } = await sb.auth.signUp({email, password: pass, options: {data: {full_name: name, phone}}});
+    if (error) { toast('تعذر إنشاء الحساب: ' + error.message, true); return; }
+    await refreshAuth(); renderNav();
+    if (SESSION) { location.hash = '#/'; toast('تم إنشاء حسابك، أهلًا بك'); }
+    else { location.hash = '#/login'; toast('تم التسجيل. أكّد بريدك من الرسالة ثم سجّل الدخول'); }
+  };
+}
+async function vReset(){
+  app.innerHTML = `<section style="max-width:420px;margin:30px auto"><div class="panel">
+  <h2 class="sec">كلمة مرور جديدة</h2>
+  <label>كلمة المرور الجديدة</label><input type="password" id="r-pass" dir="ltr">
+  <button class="btn" id="r-go" style="width:100%;margin-top:14px">حفظ</button></div></section>`;
+  document.getElementById('r-go').onclick = async () => {
+    const { error } = await sb.auth.updateUser({password: document.getElementById('r-pass').value});
+    toast(error ? 'تعذر الحفظ' : 'تم تغيير كلمة المرور', !!error);
+    if (!error) location.hash = '#/';
+  };
+}
+
+// ---------- إضافة / تعديل عقار ----------
+function compressImage(file){
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const max = 1600; let w = img.width, h = img.height;
+      if (w > max || h > max) { const r = Math.min(max / w, max / h); w = Math.round(w * r); h = Math.round(h * r); }
+      const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+      cv.getContext('2d').drawImage(img, 0, 0, w, h);
+      cv.toBlob(b => b ? resolve(b) : reject(new Error('compress')), 'image/jpeg', 0.82);
+      URL.revokeObjectURL(img.src);
+    };
+    img.onerror = reject; img.src = URL.createObjectURL(file);
+  });
+}
+async function vAdd(editId){
+  if (!SESSION) { toast('سجّل الدخول أولًا'); location.hash = '#/login'; return; }
+  if (PROFILE && PROFILE.is_suspended) { app.innerHTML = '<p class="empty">حسابك موقوف. تواصل مع الإدارة.</p>'; return; }
+  let existing = null, existingImgs = [];
+  if (editId) {
+    const { data } = await sb.from('properties').select('*').eq('id', editId).eq('user_id', SESSION.user.id).maybeSingle();
+    if (!data) { app.innerHTML = '<p class="empty">الإعلان غير موجود</p>'; return; }
+    existing = data;
+    const { data: im } = await sb.from('property_images').select('id,storage_path').eq('property_id', editId).order('position');
+    existingImgs = im || [];
+  }
+  document.title = (existing ? 'تعديل إعلان' : 'أضف عقارك') + ' - تسويقي';
+  const v = (k, d) => existing ? (existing[k] ?? d ?? '') : (d ?? '');
+  app.innerHTML = `<section style="max-width:640px;margin:20px auto"><div class="panel">
+  <h2 class="sec">${existing ? 'تعديل الإعلان' : 'أضف عقارك'} ${existing ? '<span class="status st-' + existing.status + '">' + statusAr(existing.status) + '</span>' : ''}</h2>
+  ${existing && existing.status === 'rejected' && existing.rejection_reason ? `<p class="status st-rejected">سبب الرفض: ${esc(existing.rejection_reason)}</p>` : ''}
+  <label>عنوان الإعلان *</label><input id="p-title" maxlength="120" value="${esc(v('title'))}" placeholder="مثال: شقة 120م بالدقي للبيع">
+  <div class="filters">
+    <div><label>نوع العملية *</label><select id="p-ltype"><option value="sale">بيع</option><option value="rent">إيجار</option></select></div>
+    <div><label>نوع العقار *</label><select id="p-ptype">${PTYPES.map(t => `<option>${t}</option>`).join('')}</select></div>
+    <div><label>السعر (ج.م) *</label><input type="number" id="p-price" min="0" value="${v('price')}"></div>
+    <div><label>المساحة (م²)</label><input type="number" id="p-area" min="0" value="${v('area')}"></div>
+    <div><label>الغرف</label><input type="number" id="p-rooms" min="0" max="20" value="${v('rooms')}"></div>
+    <div><label>الحمامات</label><input type="number" id="p-bath" min="0" max="10" value="${v('bathrooms')}"></div>
+    <div><label>الطابق</label><input type="number" id="p-floor" min="0" max="50" value="${v('floor')}"></div>
+  </div>
+  <label>الموقع * (المحافظة / المدينة / المنطقة)</label>${geoSelects('p')}
+  <label>الوصف التفصيلي</label><textarea id="p-desc" rows="4" maxlength="3000">${esc(v('description'))}</textarea>
+  <label>صور العقار (حتى 8 صور، jpg/png/webp، كل صورة حتى 5MB)</label>
+  <input type="file" id="p-imgs" accept="image/jpeg,image/png,image/webp" multiple>
+  <div id="p-imgs-old" class="chips" style="margin-top:8px">${existingImgs.map(i =>
+    `<span class="chip" data-imgid="${i.id}" data-path="${esc(i.storage_path)}">حذف صورة ✕</span>`).join('')}</div>
+  <label>اسم المعلن *</label><input id="p-advname" value="${esc(v('advertiser_name', PROFILE ? PROFILE.full_name : ''))}">
+  <div class="filters">
+    <div><label>رقم الهاتف *</label><input id="p-phone" dir="ltr" value="${esc(v('phone', PROFILE ? PROFILE.phone : ''))}" placeholder="01xxxxxxxxx"></div>
+    <div><label>رقم واتساب</label><input id="p-whats" dir="ltr" value="${esc(v('whatsapp'))}" placeholder="01xxxxxxxxx"></div>
+    <div><label>نوع المعلن</label><select id="p-advtype">
+      <option value="owner">مالك</option><option value="broker">وسيط</option><option value="company">شركة</option></select></div>
+  </div>
+  <label><input type="checkbox" id="p-fin" style="width:auto" ${v('financing_available') ? 'checked' : ''}> العقار متاح للتمويل العقاري</label>
+  <label><input type="checkbox" id="p-showphone" style="width:auto" ${v('show_phone', true) ? 'checked' : ''}> أوافق على إظهار رقم هاتفي في الإعلان</label>
+  <label><input type="checkbox" id="p-showwhats" style="width:auto" ${v('show_whatsapp', true) ? 'checked' : ''}> أوافق على إظهار رقم واتساب في الإعلان</label>
+  <label><input type="checkbox" id="p-terms" style="width:auto"> أوافق على <a href="#/terms" target="_blank">شروط النشر</a> وأقر بصحة البيانات *</label>
+  <button class="btn" id="p-go" style="width:100%;margin-top:14px">${existing ? 'حفظ التعديلات (يعود للمراجعة)' : 'نشر الإعلان (بعد مراجعة الإدارة)'}</button>
+  </div></section>`;
+  await wireGeoSelects('p');
+  document.getElementById('p-ltype').value = v('listing_type', 'sale');
+  document.getElementById('p-ptype').value = v('property_type', 'شقة');
+  document.getElementById('p-advtype').value = v('advertiser_type', 'owner');
+  if (existing) presetGeo('p', existing.governorate_id, existing.city_id, existing.district_id);
+  const delImgs = new Set();
+  document.querySelectorAll('#p-imgs-old .chip').forEach(ch => ch.onclick = () => {
+    delImgs.add(ch.dataset.imgid); ch.remove();
+  });
+  document.getElementById('p-go').onclick = async () => {
+    const val = id => document.getElementById(id).value;
+    const files = [...document.getElementById('p-imgs').files];
+    if (files.length > 8) { toast('الحد الأقصى 8 صور', true); return; }
+    for (const f of files) {
+      if (!/^image\/(jpeg|png|webp)$/.test(f.type)) { toast('صيغة صورة غير مدعومة: ' + f.name, true); return; }
+      if (f.size > 5 * 1024 * 1024) { toast('صورة أكبر من 5MB: ' + f.name, true); return; }
+    }
+    const row = {
+      title: val('p-title').trim(), listing_type: val('p-ltype'), property_type: val('p-ptype'),
+      price: +val('p-price') || 0, governorate_id: +val('p-gov') || null, city_id: +val('p-city') || null,
+      district_id: val('p-dist') ? +val('p-dist') : null,
+      area: +val('p-area') || null, rooms: +val('p-rooms') || null, bathrooms: +val('p-bath') || null,
+      floor: val('p-floor') === '' ? null : +val('p-floor'), description: val('p-desc').trim(),
+      advertiser_name: val('p-advname').trim(), phone: val('p-phone').trim(), whatsapp: val('p-whats').trim() || null,
+      advertiser_type: val('p-advtype'), financing_available: document.getElementById('p-fin').checked,
+      show_phone: document.getElementById('p-showphone').checked, show_whatsapp: document.getElementById('p-showwhats').checked,
+    };
+    if (!row.title || row.title.length < 5 || !row.price || !row.governorate_id || !row.city_id || !row.advertiser_name || !row.phone) {
+      toast('أكمل الحقول المطلوبة (*): العنوان، السعر، الموقع، اسم المعلن، الهاتف', true); return; }
+    if (!document.getElementById('p-terms').checked) { toast('يجب الموافقة على شروط النشر', true); return; }
+    const btn = document.getElementById('p-go'); btn.disabled = true; btn.textContent = 'جارٍ الحفظ...';
+    try {
+      let pid = editId;
+      if (existing) {
+        const { error } = await sb.from('properties').update({...row, status: 'pending', rejection_reason: null}).eq('id', editId);
+        if (error) throw error;
+        for (const imgId of delImgs) {
+          const rec = existingImgs.find(x => x.id === imgId);
+          if (rec) { await sb.storage.from('property-images').remove([rec.storage_path]);
+            await sb.from('property_images').delete().eq('id', imgId); }
+        }
+      } else {
+        const { data, error } = await sb.from('properties').insert({...row, user_id: SESSION.user.id}).select('id').single();
+        if (error) throw error; pid = data.id;
+      }
+      const startPos = existingImgs.filter(i => !delImgs.has(i.id)).length;
+      for (let i = 0; i < files.length; i++) {
+        const blob = await compressImage(files[i]);
+        const path = `${SESSION.user.id}/${pid}/${Date.now()}-${i}.jpg`;
+        const { error } = await sb.storage.from('property-images').upload(path, blob, {contentType: 'image/jpeg'});
+        if (error) throw error;
+        const { error: e2 } = await sb.from('property_images').insert({property_id: pid, storage_path: path, position: startPos + i});
+        if (e2) throw e2;
+      }
+      toast(existing ? 'تم الحفظ، إعلانك الآن قيد المراجعة' : 'تم استلام إعلانك، سيُنشر بعد مراجعة الإدارة');
+      location.hash = '#/my';
+    } catch (e) { toast('حدث خطأ: ' + (e.message || ''), true); btn.disabled = false; btn.textContent = 'حاول مجددًا'; }
+  };
+}
+const statusAr = s => ({pending:'قيد المراجعة', approved:'منشور', rejected:'مرفوض', paused:'موقوف'}[s] || s);
+
+// ---------- عقاراتي ----------
+async function vMy(){
+  if (!SESSION) { location.hash = '#/login'; return; }
+  document.title = 'عقاراتي - تسويقي';
+  const { data } = await sb.from('properties').select('*, property_images(storage_path)').eq('user_id', SESSION.user.id).order('created_at', {ascending:false});
+  const { data: feat } = await sb.from('featured_properties').select('property_id, ends_at')
+    .in('property_id', (data || []).map(p => p.id).concat(['00000000-0000-0000-0000-000000000000'])).gt('ends_at', new Date().toISOString());
+  const featMap = {}; (feat || []).forEach(f => featMap[f.property_id] = f.ends_at);
+  app.innerHTML = `<section><h2 class="sec">عقاراتي <a class="btn sm" href="#/add">+ أضف عقارًا</a></h2>
+  <div id="my-list">${(data || []).map(p => {
+    const cover = (p.property_images || [])[0];
+    return `<div class="panel" style="display:flex;gap:12px;align-items:center;margin-bottom:10px;flex-wrap:wrap">
+    ${cover ? `<img src="${imgUrl(cover.storage_path)}" style="width:90px;height:66px;object-fit:cover;border-radius:8px">` : ''}
+    <div style="flex:1;min-width:180px"><b>${esc(p.title)}</b> ${featMap[p.id] ? '<span class="tag" style="background:#f59e0b;color:#fff">مميز حتى ' + dstr(featMap[p.id]) + '</span>' : ''}
+      <br><span class="price">${fmt(p.price)}</span> <span class="status st-${p.status}">${statusAr(p.status)}</span>
+      ${p.status === 'rejected' && p.rejection_reason ? `<br><small class="mut">سبب الرفض: ${esc(p.rejection_reason)}</small>` : ''}</div>
+    <div class="chips">
+      ${p.status === 'approved' ? `<a class="chip" href="#/property/${p.id}">عرض</a>` : ''}
+      <a class="chip" href="#/edit/${p.id}">تعديل</a>
+      ${p.status === 'approved' ? `<button class="chip" data-pause="${p.id}">إيقاف</button>` : ''}
+      ${p.status === 'paused' ? `<button class="chip" data-repub="${p.id}">إعادة للمراجعة</button>` : ''}
+      ${p.status === 'approved' && !featMap[p.id] ? `<a class="chip" style="background:#f59e0b;color:#fff" href="#/feature/${p.id}">ميّز إعلانك</a>` : ''}
+      <button class="chip" data-del="${p.id}" style="color:var(--bad)">حذف</button>
+    </div></div>`;
+  }).join('') || '<p class="empty">لم تضف أي عقار بعد</p>'}</div></section>`;
+  document.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+    if (!confirm('حذف الإعلان نهائيًا؟ لا يمكن التراجع.')) return;
+    const { data: ims } = await sb.from('property_images').select('storage_path').eq('property_id', b.dataset.del);
+    if (ims && ims.length) await sb.storage.from('property-images').remove(ims.map(i => i.storage_path));
+    await sb.from('properties').delete().eq('id', b.dataset.del);
+    toast('تم الحذف'); vMy();
+  });
+  document.querySelectorAll('[data-pause]').forEach(b => b.onclick = async () => {
+    await sb.from('properties').update({status: 'paused'}).eq('id', b.dataset.pause); toast('تم إيقاف الإعلان'); vMy(); });
+  document.querySelectorAll('[data-repub]').forEach(b => b.onclick = async () => {
+    await sb.from('properties').update({status: 'pending'}).eq('id', b.dataset.repub); toast('أُعيد الإعلان للمراجعة'); vMy(); });
+}
+
+// ---------- تمييز الإعلان (فودافون كاش - مراجعة يدوية) ----------
+async function vFeature(pid){
+  if (!SESSION) { location.hash = '#/login'; return; }
+  const { data: p } = await sb.from('properties').select('id,title,status').eq('id', pid).eq('user_id', SESSION.user.id).maybeSingle();
+  if (!p || p.status !== 'approved') { app.innerHTML = '<p class="empty">الإعلان غير متاح للتمييز</p>'; return; }
+  document.title = 'تمييز الإعلان - تسويقي';
+  const price = setting('featured_price', 50), days = setting('featured_days', 14), vc = setting('vodafone_cash', '');
+  const { data: reqs } = await sb.from('payment_requests').select('*').eq('property_id', pid).order('created_at', {ascending:false});
+  app.innerHTML = `<section style="max-width:560px;margin:20px auto"><div class="panel">
+  <h2 class="sec">تمييز الإعلان لمدة ${days} يومًا</h2>
+  <p>الإعلان: <b>${esc(p.title)}</b></p>
+  <p>السعر: <b class="price">${fmt(price)}</b></p>
+  <p class="mut">يشمل: علامة «مميز»، الظهور في قسم العقارات المميزة، وتصميمًا مختلفًا. يبدأ التمييز بعد مراجعة الإدارة لوصول المبلغ فعليًا، وينتهي تلقائيًا بعد ${days} يومًا، ويمكنك تجديده بعدها.</p>
+  <hr style="margin:12px 0;border-color:var(--bd)">
+  <h3>خطوات الدفع (فودافون كاش)</h3>
+  <ol style="padding-right:18px">
+    <li>حوّل ${fmt(price)} إلى رقم فودافون كاش التالي:</li>
+  </ol>
+  <div style="display:flex;gap:10px;align-items:center;margin:8px 0">
+    <code style="font-size:1.3rem;background:#f0f5f8;padding:8px 16px;border-radius:10px" dir="ltr">${esc(vc)}</code>
+    <button class="btn sm sec" id="vc-copy">نسخ الرقم</button></div>
+  <ol start="2" style="padding-right:18px">
+    <li>ارفع صورة إيصال التحويل.</li><li>أدخل رقم الهاتف الذي حوّلت منه.</li><li>أدخل رقم العملية إن توفر.</li><li>أرسل الطلب للمراجعة.</li>
+  </ol>
+  <label>صورة الإيصال * (صورة حتى 5MB)</label><input type="file" id="pay-proof" accept="image/jpeg,image/png,image/webp">
+  <label>رقم الهاتف المحوّل منه *</label><input id="pay-phone" dir="ltr" placeholder="01xxxxxxxxx">
+  <label>رقم العملية (إن توفر)</label><input id="pay-ref" dir="ltr">
+  <button class="btn" id="pay-go" style="width:100%;margin-top:14px">إرسال الطلب للمراجعة</button>
+  <p class="mut" style="margin-top:8px">لا يتم تفعيل التمييز بمجرد رفع الإيصال؛ يراجع المدير وصول المبلغ أولًا.</p>
+  </div>
+  <div class="panel" style="max-width:560px;margin:0 auto 20px"><h3>طلباتك السابقة لهذا الإعلان</h3>
+  ${(reqs || []).map(r => `<p><span class="status st-${r.status === 'approved' ? 'approved' : r.status === 'pending' ? 'pending' : 'rejected'}">${({pending:'قيد المراجعة',approved:'مقبول',rejected:'مرفوض',needs_clarification:'يحتاج توضيحًا'})[r.status]}</span>
+    ${fmt(r.amount)} • ${dstr(r.created_at)}${r.rejection_reason ? ' - ' + esc(r.rejection_reason) : ''}</p>`).join('') || '<p class="mut">لا توجد طلبات سابقة</p>'}
+  </div></section>`;
+  document.getElementById('vc-copy').onclick = async () => { await navigator.clipboard.writeText(vc); toast('تم نسخ الرقم'); };
+  document.getElementById('pay-go').onclick = async () => {
+    const f = document.getElementById('pay-proof').files[0];
+    const phone = document.getElementById('pay-phone').value.trim();
+    const ref = document.getElementById('pay-ref').value.trim();
+    if (!f || !/^image\/(jpeg|png|webp)$/.test(f.type) || f.size > 5 * 1024 * 1024) { toast('ارفع صورة إيصال صحيحة (حتى 5MB)', true); return; }
+    if (!phone) { toast('أدخل رقم الهاتف المحوّل منه', true); return; }
+    const btn = document.getElementById('pay-go'); btn.disabled = true; btn.textContent = 'جارٍ الإرسال...';
+    try {
+      const blob = await compressImage(f);
+      const path = `${SESSION.user.id}/${Date.now()}.jpg`;
+      const { error } = await sb.storage.from('payment-proofs').upload(path, blob, {contentType: 'image/jpeg'});
+      if (error) throw error;
+      const { error: e2 } = await sb.from('payment_requests').insert({
+        user_id: SESSION.user.id, property_id: pid, amount: price, proof_path: path,
+        payer_phone: phone, transaction_ref: ref || null});
+      if (e2) throw e2;
+      toast('تم إرسال الطلب، ستصلك النتيجة في الإشعارات بعد المراجعة'); location.hash = '#/my';
+    } catch (e) { toast('تعذر الإرسال: ' + (e.message || ''), true); btn.disabled = false; btn.textContent = 'حاول مجددًا'; }
+  };
+}
+
+// ---------- المفضلة ----------
+async function vFavorites(){
+  if (!SESSION) { location.hash = '#/login'; return; }
+  document.title = 'المفضلة - تسويقي';
+  const ids = [...MYFAVS];
+  app.innerHTML = '<section><h2 class="sec">المفضلة</h2><div class="grid" id="fav-grid"></div></section>';
+  const box = document.getElementById('fav-grid');
+  if (!ids.length) { box.innerHTML = '<p class="empty">لا توجد عقارات في المفضلة</p>'; return; }
+  const { data } = await sb.from('properties_public').select('*').in('id', ids);
+  box.innerHTML = (data && data.length) ? data.map(propCard).join('') : '<p class="empty">لا توجد عقارات في المفضلة</p>';
+  bindFavButtons(box);
+}
+
+// ---------- الإشعارات ----------
+async function vNotifications(){
+  if (!SESSION) { location.hash = '#/login'; return; }
+  document.title = 'الإشعارات - تسويقي';
+  const { data } = await sb.from('notifications').select('*').order('created_at', {ascending:false}).limit(50);
+  app.innerHTML = `<section><h2 class="sec">الإشعارات</h2>
+  ${(data || []).map(n => `<div class="panel" style="margin-bottom:8px;${n.is_read ? 'opacity:.7' : ''}">
+    <b>${esc(n.title)}</b><p>${esc(n.body || '')}</p><small class="mut">${dstr(n.created_at)}</small></div>`).join('') || '<p class="empty">لا توجد إشعارات</p>'}</section>`;
+  if (data && data.some(n => !n.is_read))
+    await sb.from('notifications').update({is_read: true}).eq('user_id', SESSION.user.id).eq('is_read', false);
+}
+
+// ---------- حسابي ----------
+async function vAccount(){
+  if (!SESSION) { location.hash = '#/login'; return; }
+  document.title = 'حسابي - تسويقي';
+  const { data: pays } = await sb.from('payment_requests').select('*, properties(title)').order('created_at', {ascending:false});
+  const myIds = ((await sb.from('properties').select('id').eq('user_id', SESSION.user.id)).data || []).map(x => x.id);
+  if (!myIds.length) myIds.push('00000000-0000-0000-0000-000000000000');
+  const { data: feats } = await sb.from('featured_properties').select('*, properties(title)').in('property_id', myIds);
+  const pstat = {pending:'قيد المراجعة', approved:'مقبول', rejected:'مرفوض', needs_clarification:'يحتاج توضيحًا'};
+  app.innerHTML = `<section style="max-width:640px;margin:20px auto">
+  <div class="panel"><h2 class="sec">بياناتي</h2>
+    <p class="mut">${esc(SESSION.user.email)}</p>
+    <label>الاسم</label><input id="a-name" value="${esc(PROFILE?.full_name || '')}">
+    <label>الهاتف</label><input id="a-phone" dir="ltr" value="${esc(PROFILE?.phone || '')}">
+    <button class="btn sm" id="a-save" style="margin-top:10px">حفظ</button></div>
+  <div class="panel" style="margin-top:14px"><h2 class="sec">سجل المدفوعات</h2>
+    ${(pays || []).map(r => `<p>${fmt(r.amount)} • ${esc(r.properties?.title || '')} • <b>${pstat[r.status]}</b> • ${dstr(r.created_at)}${r.rejection_reason ? ' - ' + esc(r.rejection_reason) : ''}</p>`).join('') || '<p class="mut">لا توجد مدفوعات</p>'}</div>
+  <div class="panel" style="margin-top:14px"><h2 class="sec">خدمات التمييز السابقة</h2>
+    ${(feats || []).map(f => `<p>${esc(f.properties?.title || '')} • من ${dstr(f.starts_at)} إلى ${dstr(f.ends_at)} ${f.ends_at > new Date().toISOString() ? '<b style="color:var(--ok)">(سارية)</b>' : '<span class="mut">(منتهية)</span>'}</p>`).join('') || '<p class="mut">لا توجد خدمات تمييز</p>'}</div>
+  </section>`;
+  document.getElementById('a-save').onclick = async () => {
+    const { error } = await sb.from('profiles').update({full_name: document.getElementById('a-name').value.trim(),
+      phone: document.getElementById('a-phone').value.trim()}).eq('id', SESSION.user.id);
+    toast(error ? 'تعذر الحفظ' : 'تم الحفظ', !!error); refreshAuth();
+  };
+}
+
+// ---------- صفحات ثابتة ----------
+function vStatic(kind){
+  const map = {privacy: ['سياسة الخصوصية', 'privacy_content'], terms: ['شروط الاستخدام', 'terms_content']};
+  const [title, key] = map[kind];
+  document.title = title + ' - تسويقي';
+  app.innerHTML = `<section style="max-width:700px;margin:20px auto"><div class="panel">
+  <h2 class="sec">${title}</h2><p style="white-space:pre-wrap">${esc(setting(key,''))}</p></div></section>`;
+}
+
+// ---------- الموجّه ----------
+async function route(){
+  const raw = location.hash.slice(1) || '/';
+  if (raw.includes('type=recovery') || raw.startsWith('access_token')) return vReset();
+  const [path, qs] = raw.split('?');
+  const params = new URLSearchParams(qs || '');
+  window.scrollTo(0, 0);
+  if (path === '/' || path === '') return vHome();
+  if (path === '/browse') return vBrowse(params);
+  if (path.startsWith('/property/')) return vProperty(path.split('/')[2]);
+  if (path.startsWith('/gov/')) return vGov(+path.split('/')[2]);
+  if (path === '/financing') return vFinancing();
+  if (path === '/add') return vAdd();
+  if (path.startsWith('/edit/')) return vAdd(path.split('/')[2]);
+  if (path.startsWith('/feature/')) return vFeature(path.split('/')[2]);
+  if (path === '/my') return vMy();
+  if (path === '/favorites') return vFavorites();
+  if (path === '/notifications') return vNotifications();
+  if (path === '/account') return vAccount();
+  if (path === '/login') return vLogin();
+  if (path === '/signup') return vSignup();
+  if (path === '/reset') return vReset();
+  if (path === '/privacy') return vStatic('privacy');
+  if (path === '/terms') return vStatic('terms');
+  app.innerHTML = '<p class="empty">الصفحة غير موجودة - <a href="#/">العودة للرئيسية</a></p>';
+}
+
+(async function init(){
+  if (!SUPABASE_URL.startsWith('https://') || SUPABASE_URL.includes('ضع')) {
+    app.innerHTML = '<p class="empty">الموقع غير مربوط بقاعدة البيانات بعد: عدّل ملف config.js كما في README</p>'; return;
+  }
+  try {
+    await loadSettings(); await loadGovs(); await refreshAuth();
+    renderNav(); renderFooter();
+    sb.auth.onAuthStateChange(async () => { await refreshAuth(); renderNav(); route(); });
+    window.addEventListener('hashchange', route);
+    await route();
+  } catch (e) { app.innerHTML = '<p class="empty">تعذر الاتصال بقاعدة البيانات، تحقق من الإعدادات والإنترنت</p>'; }
+})();
+</script>
+</body>
+</html>

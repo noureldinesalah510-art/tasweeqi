@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>لوحة الإدارة - تسويقي</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<style>
+:root{--p:#0e3a53;--a:#0e7490;--bg:#f4f6f8;--bd:#dde5ec;--ok:#15803d;--bad:#b91c1c;--warn:#b45309}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Cairo',sans-serif;background:var(--bg);color:#1f2a33;line-height:1.7}
+header{background:var(--p);color:#fff;padding:12px 0}
+header .c{max-width:1100px;margin:auto;padding:0 14px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+header a{color:#dceaf2;font-weight:600}
+main{max-width:1100px;margin:18px auto;padding:0 14px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.tabs button{padding:8px 13px;border:1px solid var(--bd);background:#fff;border-radius:10px;cursor:pointer;font-family:inherit;font-weight:700}
+.tabs button.on{background:var(--p);color:#fff;border-color:var(--p)}
+.panel{background:#fff;border:1px solid var(--bd);border-radius:14px;padding:16px;margin-bottom:12px}
+.btn{background:var(--a);color:#fff;border:0;border-radius:9px;padding:7px 14px;font-family:inherit;font-weight:700;cursor:pointer}
+.btn.sec{background:#fff;color:var(--p);border:1px solid var(--bd)}
+.btn.ok{background:var(--ok)}.btn.bad{background:var(--bad)}.btn.warn{background:var(--warn)}
+input,select,textarea{width:100%;padding:8px;border:1px solid var(--bd);border-radius:9px;font-family:inherit;font-size:.95rem}
+label{font-weight:700;font-size:.88rem;display:block;margin:8px 0 3px}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+th,td{padding:7px;border-bottom:1px solid var(--bd);text-align:right;vertical-align:top}
+th{background:#f0f5f8}
+.stat{display:inline-block;background:#fff;border:1px solid var(--bd);border-radius:12px;padding:14px 20px;margin:4px;text-align:center;min-width:130px}
+.stat b{display:block;font-size:1.5rem;color:var(--p)}
+.status{font-size:.78rem;font-weight:800;border-radius:14px;padding:2px 10px}
+.st-pending{background:#fef3c7;color:var(--warn)}.st-approved{background:#dcfce7;color:var(--ok)}
+.st-rejected{background:#fee2e2;color:var(--bad)}.st-paused{background:#e5e7eb;color:#4b5563}
+.st-needs_clarification{background:#ffedd5;color:var(--warn)}
+.mut{color:#66788a;font-size:.85rem}
+.toast{position:fixed;bottom:18px;right:18px;background:var(--p);color:#fff;padding:12px 18px;border-radius:10px;z-index:99}
+.toast.err{background:var(--bad)}
+.thumbs img{width:72px;height:54px;object-fit:cover;border-radius:6px;margin:2px;cursor:pointer}
+.empty{text-align:center;color:#66788a;padding:30px}
+</style>
+</head>
+<body>
+<header><div class="c"><b style="font-size:1.2rem">لوحة إدارة تسويقي</b><span style="flex:1"></span><a href="index.html">الموقع</a><a href="#" id="out">خروج</a></div></header>
+<main id="app"><p class="empty">جارٍ التحقق من الصلاحيات...</p></main>
+<div id="toastbox"></div>
+<script>
+'use strict';
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const app = document.getElementById('app');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = n => new Intl.NumberFormat('ar-EG').format(n) + ' ج.م';
+const dstr = t => new Date(t).toLocaleString('ar-EG');
+const stAr = s => ({pending:'قيد المراجعة',approved:'منشور',rejected:'مرفوض',paused:'موقوف',needs_clarification:'يحتاج توضيحًا'}[s] || s);
+function toast(m, e){ const t = document.createElement('div'); t.className = 'toast' + (e ? ' err' : ''); t.textContent = m;
+  document.getElementById('toastbox').appendChild(t); setTimeout(() => t.remove(), 4000); }
+const imgUrl = p => SUPABASE_URL.replace(/\/$/,'') + '/storage/v1/object/public/property-images/' + p;
+let UID = null;
+document.getElementById('out').onclick = async e => { e.preventDefault(); await sb.auth.signOut(); location.href = 'index.html'; };
+
+const TABS = [['stats','الإحصائيات'],['review','مراجعة الإعلانات'],['props','كل العقارات'],['payments','طلبات الدفع'],
+  ['users','المستخدمون'],['geo','الجغرافيا'],['reports','البلاغات'],['settings','الإعدادات'],['logs','سجل العمليات']];
+let CUR = 'stats';
+function shell(){
+  app.innerHTML = `<div class="tabs">${TABS.map(t => `<button data-t="${t[0]}" class="${CUR===t[0]?'on':''}">${t[1]}</button>`).join('')}</div><div id="body"></div>`;
+  app.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { CUR = b.dataset.t; shell(); VIEWS[CUR](); });
+}
+// ---------- الإحصائيات ----------
+const cnt = async (t, f) => { let q = sb.from(t).select('*', {count:'exact', head:true});
+  if (f) q = f(q); const { count } = await q; return count || 0; };
+async function vStats(){
+  const body = document.getElementById('body');
+  const [pub, pend, users, pays, feat, reps] = await Promise.all([
+    cnt('properties', q => q.eq('status','approved')), cnt('properties', q => q.eq('status','pending')),
+    cnt('profiles'), cnt('payment_requests', q => q.eq('status','pending')),
+    cnt('featured_properties', q => q.gt('ends_at', new Date().toISOString())), cnt('reports', q => q.eq('status','open'))]);
+  body.innerHTML = `<div>
+    <div class="stat"><b>${fmt0(pub)}</b>عقارات منشورة</div>
+    <div class="stat"><b>${fmt0(pend)}</b>بانتظار المراجعة</div>
+    <div class="stat"><b>${fmt0(users)}</b>مستخدم</div>
+    <div class="stat"><b>${fmt0(pays)}</b>طلب دفع جديد</div>
+    <div class="stat"><b>${fmt0(feat)}</b>إعلان مميز حاليًا</div>
+    <div class="stat"><b>${fmt0(reps)}</b>بلاغ مفتوح</div></div>`;
+}
+const fmt0 = n => new Intl.NumberFormat('ar-EG').format(n);
+
+// ---------- مراجعة الإعلانات ----------
+async function vReview(){
+  const body = document.getElementById('body');
+  const { data } = await sb.from('properties').select('*, property_images(storage_path), governorates(name_ar), cities(name_ar)')
+    .eq('status','pending').order('created_at');
+  body.innerHTML = (data || []).map(p => `<div class="panel">
+    <b>${esc(p.title)}</b> <span class="price">${fmt(p.price)}</span><br>
+    <span class="mut">${esc(p.governorates?.name_ar)} - ${esc(p.cities?.name_ar)} • ${p.listing_type==='sale'?'بيع':'إيجار'} • ${esc(p.property_type)} • ${dstr(p.created_at)}</span><br>
+    <span class="mut">المعلن: ${esc(p.advertiser_name)} (${({owner:'مالك',broker:'وسيط',company:'شركة'})[p.advertiser_type]}) • هاتف: <span dir="ltr">${esc(p.phone)}</span>${p.whatsapp ? ' • واتساب: <span dir="ltr">' + esc(p.whatsapp) + '</span>' : ''}</span>
+    <p style="margin:6px 0">${esc(p.description || '')}</p>
+    <div class="thumbs">${(p.property_images || []).map(i => `<img src="${imgUrl(i.storage_path)}" onclick="window.open(this.src)">`).join('')}</div>
+    <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn ok" data-ap="${p.id}">قبول ونشر</button>
+      <button class="btn bad" data-rj="${p.id}">رفض</button>
+    </div></div>`).join('') || '<p class="empty">لا توجد إعلانات بانتظار المراجعة</p>';
+  body.querySelectorAll('[data-ap]').forEach(b => b.onclick = async () => {
+    const { error } = await sb.rpc('approve_property', {p_id: b.dataset.ap});
+    toast(error ? 'خطأ: ' + error.message : 'تم القبول والنشر', !!error); if (!error) vReview();
+  });
+  body.querySelectorAll('[data-rj]').forEach(b => b.onclick = async () => {
+    const reason = prompt('سبب الرفض (يصل للمعلن):'); if (reason === null) return;
+    const { error } = await sb.rpc('reject_property', {p_id: b.dataset.rj, p_reason: reason || 'غير محدد'});
+    toast(error ? 'خطأ: ' + error.message : 'تم الرفض', !!error); if (!error) vReview();
+  });
+}
+
+// ---------- كل العقارات ----------
+async function vProps(){
+  const body = document.getElementById('body');
+  body.innerHTML = `<div class="panel" style="display:flex;gap:8px;flex-wrap:wrap;align-items:end">
+    <div><label>الحالة</label><select id="pp-st"><option value="">الكل</option><option value="approved">منشور</option><option value="pending">قيد المراجعة</option><option value="paused">موقوف</option><option value="rejected">مرفوض</option></select></div>
+    <div><label>بحث بالعنوان</label><input id="pp-q"></div>
+    <button class="btn" id="pp-go">عرض</button></div><div id="pp-list"></div>`;
+  async function load(){
+    let q = sb.from('properties').select('*, governorates(name_ar), cities(name_ar)').order('created_at', {ascending:false}).limit(100);
+    const st = document.getElementById('pp-st').value, t = document.getElementById('pp-q').value.trim();
+    if (st) q = q.eq('status', st); if (t) q = q.ilike('title', '%' + t + '%');
+    const { data } = await q;
+    const uids = [...new Set((data || []).map(p => p.user_id))];
+    const { data: profs } = uids.length ? await sb.from('profiles').select('id,full_name').in('id', uids) : {data: []};
+    const pmap = {}; (profs || []).forEach(u => pmap[u.id] = u.full_name);
+    const { data: feats } = await sb.from('featured_properties').select('property_id,ends_at').gt('ends_at', new Date().toISOString());
+    const fmap = {}; (feats || []).forEach(f => fmap[f.property_id] = f.ends_at);
+    document.getElementById('pp-list').innerHTML = `<table><tr><th>الإعلان</th><th>المعلن</th><th>الحالة</th><th>إجراءات</th></tr>
+    ${(data || []).map(p => `<tr>
+      <td><b>${esc(p.title)}</b><br><span class="mut">${fmt(p.price)} • ${esc(p.governorates?.name_ar || '')} - ${esc(p.cities?.name_ar || '')}</span>
+        ${fmap[p.id] ? '<br><span class="status st-pending" style="background:#fef3c7">مميز حتى ' + dstr(fmap[p.id]) + '</span>' : ''}</td>
+      <td>${esc(p.advertiser_name)}<br><span class="mut">${esc(pmap[p.user_id] || '')}</span></td>
+      <td><span class="status st-${p.status}">${stAr(p.status)}</span></td>
+      <td style="white-space:nowrap">
+        <a class="btn sec" href="index.html#/property/${p.id}" target="_blank">عرض</a>
+        <button class="btn sec" data-ed="${p.id}">تعديل</button>
+        ${p.status === 'approved' ? `<button class="btn warn" data-ps="${p.id}">إيقاف</button>` : ''}
+        ${p.status === 'paused' ? `<button class="btn ok" data-pb="${p.id}">إعادة نشر</button>` : ''}
+        <button class="btn bad" data-dl="${p.id}">حذف</button>
+      </td></tr>`).join('') || '<tr><td colspan="4" class="empty">لا نتائج</td></tr>'}</table>`;
+    const list = document.getElementById('pp-list');
+    list.querySelectorAll('[data-ps]').forEach(b => b.onclick = async () => { await sb.from('properties').update({status:'paused'}).eq('id', b.dataset.ps); await log('pause_property', b.dataset.ps); load(); });
+    list.querySelectorAll('[data-pb]').forEach(b => b.onclick = async () => { await sb.from('properties').update({status:'approved'}).eq('id', b.dataset.pb); await log('republish_property', b.dataset.pb); load(); });
+    list.querySelectorAll('[data-dl]').forEach(b => b.onclick = async () => {
+      if (!confirm('حذف الإعلان نهائيًا مع صوره؟')) return;
+      const { data: ims } = await sb.from('property_images').select('storage_path').eq('property_id', b.dataset.dl);
+      if (ims && ims.length) await sb.storage.from('property-images').remove(ims.map(i => i.storage_path));
+      await sb.from('properties').delete().eq('id', b.dataset.dl); await log('delete_property', b.dataset.dl); load(); });
+    list.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => editProp(b.dataset.ed));
+  }
+  async function editProp(id){
+    const { data: p } = await sb.from('properties').select('*').eq('id', id).single();
+    const nt = prompt('العنوان:', p.title); if (nt === null) return;
+    const np = prompt('السعر:', p.price); if (np === null) return;
+    const nd = prompt('الوصف:', p.description || ''); if (nd === null) return;
+    const { error } = await sb.from('properties').update({title: nt.trim() || p.title, price: +np || p.price, description: nd}).eq('id', id);
+    toast(error ? 'خطأ' : 'تم التعديل', !!error); if (!error) { await log('edit_property', id); load(); }
+  }
+  document.getElementById('pp-go').onclick = load; await load();
+}
+const log = async (action, id, details) => sb.rpc('log_admin', {p_action: action, p_entity: 'properties', p_entity_id: String(id), p_details: details || null});
+
+// ---------- طلبات الدفع ----------
+async function vPayments(){
+  const body = document.getElementById('body');
+  const { data } = await sb.from('payment_requests').select('*, properties(title)')
+    .order('created_at', {ascending:false}).limit(100);
+  const puids = [...new Set((data || []).map(r => r.user_id))];
+  const { data: pprofs } = puids.length ? await sb.from('profiles').select('id,full_name').in('id', puids) : {data: []};
+  const ppmap = {}; (pprofs || []).forEach(u => ppmap[u.id] = u.full_name);
+  const pst = {pending:'قيد المراجعة',approved:'مقبول',rejected:'مرفوض',needs_clarification:'يحتاج توضيحًا'};
+  const rows = [];
+  for (const r of (data || [])) {
+    let proof = '';
+    const { data: su } = await sb.storage.from('payment-proofs').createSignedUrl(r.proof_path, 300);
+    if (su && su.signedUrl) proof = `<a href="${su.signedUrl}" target="_blank" class="btn sec">عرض الإيصال</a>`;
+    rows.push(`<div class="panel">
+      <b>${esc(r.properties?.title || '')}</b> • <span class="price">${fmt(r.amount)}</span>
+      <span class="status st-${r.status}">${pst[r.status]}</span><br>
+      <span class="mut">المستخدم: ${esc(ppmap[r.user_id] || '')} • حوّل من: <span dir="ltr">${esc(r.payer_phone)}</span>
+      ${r.transaction_ref ? ' • رقم العملية: <span dir="ltr">' + esc(r.transaction_ref) + '</span>' : ''} • ${dstr(r.created_at)}</span>
+      ${r.rejection_reason ? '<br><span class="mut">سبب الرفض/التوضيح: ' + esc(r.rejection_reason) + '</span>' : ''}
+      <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">${proof}
+        ${r.status === 'pending' || r.status === 'needs_clarification' ? `
+        <button class="btn ok" data-ok="${r.id}">تأكيد وصول المبلغ وتفعيل التمييز</button>
+        <button class="btn warn" data-cl="${r.id}">يحتاج توضيحًا</button>
+        <button class="btn bad" data-no="${r.id}">رفض</button>` : ''}
+      </div></div>`);
+  }
+  body.innerHTML = rows.join('') || '<p class="empty">لا توجد طلبات دفع</p>';
+  body.querySelectorAll('[data-ok]').forEach(b => b.onclick = async () => {
+    if (!confirm('تأكدت من وصول المبلغ فعليًا في محفظة فودافون كاش؟ سيُفعّل التمييز فورًا.')) return;
+    const { error } = await sb.rpc('approve_payment', {p_request_id: b.dataset.ok});
+    toast(error ? 'خطأ: ' + error.message : 'تم تفعيل التمييز وإشعار المستخدم', !!error); if (!error) vPayments();
+  });
+  const reject = async (id, clarify) => {
+    const reason = prompt(clarify ? 'ما التوضيح المطلوب؟' : 'سبب الرفض:'); if (reason === null) return;
+    const { error } = await sb.rpc('reject_payment', {p_request_id: id, p_reason: reason || 'غير محدد', p_needs_clarification: clarify});
+    toast(error ? 'خطأ: ' + error.message : 'تم وتم إشعار المستخدم', !!error); if (!error) vPayments();
+  };
+  body.querySelectorAll('[data-cl]').forEach(b => b.onclick = () => reject(b.dataset.cl, true));
+  body.querySelectorAll('[data-no]').forEach(b => b.onclick = () => reject(b.dataset.no, false));
+}
+
+// ---------- المستخدمون ----------
+async function vUsers(){
+  const body = document.getElementById('body');
+  const { data } = await sb.from('profiles').select('*').order('created_at', {ascending:false}).limit(200);
+  const counts = {};
+  const { data: props } = await sb.from('properties').select('user_id');
+  (props || []).forEach(p => counts[p.user_id] = (counts[p.user_id] || 0) + 1);
+  body.innerHTML = `<table><tr><th>الاسم</th><th>الهاتف</th><th>الدور</th><th>إعلانات</th><th>إجراءات</th></tr>
+  ${(data || []).map(u => `<tr><td>${esc(u.full_name || '-')}${u.is_suspended ? ' <span class="status st-rejected">موقوف</span>' : ''}</td>
+    <td dir="ltr">${esc(u.phone || '-')}</td><td>${u.role === 'admin' ? 'مدير' : 'مستخدم'}</td><td>${counts[u.id] || 0}</td>
+    <td>${u.id !== UID ? `<button class="btn ${u.is_suspended ? 'ok' : 'bad'}" data-sus="${u.id}" data-v="${u.is_suspended ? 0 : 1}">${u.is_suspended ? 'رفع الإيقاف' : 'إيقاف'}</button>` : '<span class="mut">أنت</span>'}</td></tr>`).join('')}</table>`;
+  body.querySelectorAll('[data-sus]').forEach(b => b.onclick = async () => {
+    const { error } = await sb.from('profiles').update({is_suspended: b.dataset.v === '1'}).eq('id', b.dataset.sus);
+    toast(error ? 'خطأ' : 'تم', !!error);
+    if (!error) { await sb.rpc('log_admin', {p_action: b.dataset.v === '1' ? 'suspend_user' : 'unsuspend_user', p_entity: 'profiles', p_entity_id: b.dataset.sus}); vUsers(); }
+  });
+}
+
+// ---------- الجغرافيا ----------
+async function vGeo(){
+  const body = document.getElementById('body');
+  const { data: govs } = await sb.from('governorates').select('*').order('id');
+  body.innerHTML = `<div class="panel"><label>المحافظة</label><select id="g-gov">${govs.map(g => `<option value="${g.id}">${esc(g.name_ar)}</option>`).join('')}</select>
+    <div style="display:flex;gap:8px;margin-top:6px"><button class="btn sec" id="g-rengov">إعادة تسمية</button>
+    <input id="g-newgov" placeholder="اسم محافظة جديدة" style="max-width:200px"><button class="btn" id="g-addgov">إضافة محافظة</button></div></div>
+  <div class="panel"><label>المدينة / المركز</label><select id="g-city"></select>
+    <div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap"><button class="btn sec" id="g-rencity">إعادة تسمية</button><button class="btn bad" id="g-delcity">حذف</button>
+    <input id="g-newcity" placeholder="مدينة جديدة" style="max-width:180px"><button class="btn" id="g-addcity">إضافة مدينة</button></div></div>
+  <div class="panel"><label>المنطقة</label><select id="g-dist" size="8" style="height:auto"></select>
+    <div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap"><button class="btn sec" id="g-rendist">إعادة تسمية</button><button class="btn bad" id="g-deldist">حذف</button>
+    <input id="g-newdist" placeholder="منطقة جديدة" style="max-width:180px"><button class="btn" id="g-adddist">إضافة منطقة</button></div></div>`;
+  const gEl = document.getElementById('g-gov'), cEl = document.getElementById('g-city'), dEl = document.getElementById('g-dist');
+  async function loadCities(){ const { data } = await sb.from('cities').select('*').eq('governorate_id', gEl.value).order('name_ar');
+    cEl.innerHTML = (data || []).map(c => `<option value="${c.id}">${esc(c.name_ar)}</option>`).join(''); loadDists(); }
+  async function loadDists(){ const { data } = await sb.from('districts').select('*').eq('city_id', cEl.value || -1).order('name_ar').limit(3000);
+    dEl.innerHTML = (data || []).map(d => `<option value="${d.id}">${esc(d.name_ar)}</option>`).join(''); }
+  gEl.onchange = loadCities; cEl.onchange = loadDists; await loadCities();
+  document.getElementById('g-addgov').onclick = async () => {
+    const name = document.getElementById('g-newgov').value.trim(); if (!name) return;
+    const { error } = await sb.from('governorates').insert({id: Math.max(...govs.map(g => g.id)) + 1, name_ar: name});
+    toast(error ? 'خطأ' : 'أضيفت', !!error); if (!error) vGeo(); };
+  document.getElementById('g-rengov').onclick = async () => {
+    const name = prompt('الاسم الجديد للمحافظة:'); if (!name) return;
+    await sb.from('governorates').update({name_ar: name.trim()}).eq('id', gEl.value); vGeo(); };
+  document.getElementById('g-addcity').onclick = async () => {
+    const name = document.getElementById('g-newcity').value.trim(); if (!name) return;
+    const { data: mx } = await sb.from('cities').select('id').order('id', {ascending:false}).limit(1);
+    const { error } = await sb.from('cities').insert({id: (mx?.[0]?.id || 0) + 1, governorate_id: +gEl.value, name_ar: name});
+    toast(error ? 'خطأ' : 'أضيفت', !!error); if (!error) loadCities(); };
+  document.getElementById('g-rencity').onclick = async () => {
+    const name = prompt('الاسم الجديد:'); if (!name || !cEl.value) return;
+    await sb.from('cities').update({name_ar: name.trim()}).eq('id', cEl.value); loadCities(); };
+  document.getElementById('g-delcity').onclick = async () => {
+    if (!cEl.value || !confirm('حذف المدينة وكل مناطقها؟')) return;
+    await sb.from('cities').delete().eq('id', cEl.value); loadCities(); };
+  document.getElementById('g-adddist').onclick = async () => {
+    const name = document.getElementById('g-newdist').value.trim(); if (!name || !cEl.value) { toast('اختر مدينة أولًا', true); return; }
+    const { error } = await sb.from('districts').insert({city_id: +cEl.value, name_ar: name});
+    toast(error ? 'خطأ' : 'أضيفت', !!error); if (!error) loadDists(); };
+  document.getElementById('g-rendist').onclick = async () => {
+    const name = prompt('الاسم الجديد:'); if (!name || !dEl.value) return;
+    await sb.from('districts').update({name_ar: name.trim()}).eq('id', dEl.value); loadDists(); };
+  document.getElementById('g-deldist').onclick = async () => {
+    if (!dEl.value || !confirm('حذف المنطقة؟')) return;
+    await sb.from('districts').delete().eq('id', dEl.value); loadDists(); };
+}
+
+// ---------- البلاغات ----------
+async function vReports(){
+  const body = document.getElementById('body');
+  const { data } = await sb.from('reports').select('*, properties(title)').order('created_at', {ascending:false}).limit(100);
+  body.innerHTML = (data || []).map(r => `<div class="panel">
+    <b>${esc(r.reason)}</b> على إعلان: <a href="index.html#/property/${r.property_id}" target="_blank">${esc(r.properties?.title || '')}</a>
+    <span class="status st-${r.status === 'open' ? 'pending' : 'approved'}">${({open:'مفتوح',resolved:'تمت المعالجة',dismissed:'مرفوض'})[r.status]}</span>
+    ${r.details ? '<p class="mut">' + esc(r.details) + '</p>' : ''}
+    <span class="mut">${dstr(r.created_at)}</span>
+    ${r.status === 'open' ? `<div style="margin-top:6px;display:flex;gap:8px">
+      <button class="btn ok" data-res="${r.id}">تمت المعالجة</button>
+      <button class="btn sec" data-dis="${r.id}">رفض البلاغ</button>
+      <button class="btn warn" data-pause="${r.property_id}">إيقاف الإعلان</button></div>` : ''}
+  </div>`).join('') || '<p class="empty">لا توجد بلاغات</p>';
+  body.querySelectorAll('[data-res]').forEach(b => b.onclick = async () => { await sb.from('reports').update({status:'resolved'}).eq('id', b.dataset.res); vReports(); });
+  body.querySelectorAll('[data-dis]').forEach(b => b.onclick = async () => { await sb.from('reports').update({status:'dismissed'}).eq('id', b.dataset.dis); vReports(); });
+  body.querySelectorAll('[data-pause]').forEach(b => b.onclick = async () => { await sb.from('properties').update({status:'paused'}).eq('id', b.dataset.pause); toast('أُوقف الإعلان'); });
+}
+
+// ---------- الإعدادات ----------
+const SET_KEYS = [['site_name','اسم الموقع'],['logo_text','نص الشعار'],['featured_price','سعر التمييز (ج.م)'],['featured_days','مدة التمييز (أيام)'],
+  ['vodafone_cash','رقم فودافون كاش'],['contact_phone','هاتف التواصل'],['contact_whatsapp','واتساب التواصل'],['contact_email','بريد التواصل'],
+  ['footer_about','نبذة التذييل'],['financing_content','محتوى صفحة التمويل العقاري'],['privacy_content','سياسة الخصوصية'],['terms_content','شروط الاستخدام']];
+async function vSettings(){
+  const body = document.getElementById('body');
+  const { data } = await sb.from('site_settings').select('*');
+  const map = {}; (data || []).forEach(r => map[r.key] = r.value);
+  body.innerHTML = `<div class="panel">${SET_KEYS.map(([k, label]) => {
+    const long = k.endsWith('_content');
+    return `<label>${label}</label>${long ? `<textarea rows="4" data-k="${k}">${esc(map[k] ?? '')}</textarea>` : `<input data-k="${k}" value="${esc(map[k] ?? '')}">`}`;
+  }).join('')}<button class="btn" id="set-save" style="margin-top:12px">حفظ الإعدادات</button></div>`;
+  document.getElementById('set-save').onclick = async () => {
+    for (const el of body.querySelectorAll('[data-k]')) {
+      const k = el.dataset.k; let v = el.value;
+      if (['featured_price','featured_days'].includes(k)) v = +v || 0;
+      const { error } = await sb.from('site_settings').upsert({key: k, value: v, updated_at: new Date().toISOString()});
+      if (error) { toast('خطأ في حفظ ' + k, true); return; }
+    }
+    toast('تم حفظ الإعدادات');
+  };
+}
+
+// ---------- سجل العمليات ----------
+async function vLogs(){
+  const body = document.getElementById('body');
+  const { data } = await sb.from('admin_logs').select('*').order('created_at', {ascending:false}).limit(100);
+  body.innerHTML = `<table><tr><th>العملية</th><th>العنصر</th><th>الوقت</th></tr>
+  ${(data || []).map(l => `<tr><td>${esc(l.action)}</td><td class="mut">${esc(l.entity || '')} ${esc((l.entity_id || '').slice(0,8))}</td><td class="mut">${dstr(l.created_at)}</td></tr>`).join('') || '<tr><td colspan="3" class="empty">لا يوجد</td></tr>'}</table>`;
+}
+
+// ---------- الإقلاع ----------
+const VIEWS = {stats: vStats, review: vReview, props: vProps, payments: vPayments, users: vUsers, geo: vGeo, reports: vReports, settings: vSettings, logs: vLogs};
+(async function boot(){
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) { app.innerHTML = '<p class="empty">سجّل الدخول من <a href="index.html#/login">صفحة الدخول</a> أولًا</p>'; return; }
+  UID = session.user.id;
+  const { data: prof } = await sb.from('profiles').select('role,is_suspended').eq('id', UID).maybeSingle();
+  if (!prof || prof.role !== 'admin' || prof.is_suspended) {
+    app.innerHTML = '<p class="empty">هذه الصفحة مخصصة للإدارة فقط</p>'; return; }
+  shell(); vStats();
+})();
+</script>
+</body>
+</html>
