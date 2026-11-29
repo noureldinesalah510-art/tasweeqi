@@ -95,24 +95,31 @@ th{background:#f0f5f8}
 .chips{display:flex;gap:8px;flex-wrap:wrap}
 .chip{background:#fff;border:1px solid var(--bd);border-radius:20px;padding:4px 14px;cursor:pointer;font-family:inherit}
 .chip:hover{border-color:var(--a)}
+.draft-note{background:#fffbe8;border:1px solid #f2d98c;border-radius:10px;padding:10px 12px;margin:10px 0;font-size:.92rem}
+.draft-note a{font-weight:700}
+#ad-slot{margin-top:26px}
+.ad-label{text-align:center;font-size:.7rem;letter-spacing:1px;color:#8a9aa8;margin-bottom:4px}
+.ad-box{display:flex;justify-content:center;min-height:250px;max-width:100%;overflow:hidden;margin:0 auto}
 @media(max-width:640px){.gallery{grid-template-columns:1fr}.gallery .main{height:220px}.hero h1{font-size:1.5rem}}
 </style>
 </head>
 <body>
 <header><div class="container nav" id="nav"></div></header>
 <main id="app" class="container"></main>
-<div id="adbox" style="text-align:center;margin:24px auto;min-height:250px;max-width:300px">
-<small style="display:block;color:#888;font-size:11px;margin-bottom:4px">إعلان</small>
-<script>
-  atOptions = {
-    'key' : '63da683ab1c0d10dce3112e09d3631cc',
-    'format' : 'iframe',
-    'height' : 250,
-    'width' : 300,
-    'params' : {}
-  };
-</script>
-<script data-cfasync="false" src="https://bicea.org/22/63da683ab1c0d10dce3112e09d3631cc"></script>
+<div class="container" id="ad-slot">
+  <div class="ad-label">إعلان</div>
+  <div class="ad-box">
+    <script>
+      atOptions = {
+        'key' : '63da683ab1c0d10dce3112e09d3631cc',
+        'format' : 'iframe',
+        'height' : 250,
+        'width' : 300,
+        'params' : {}
+      };
+    </script>
+    <script data-cfasync="false" src="https://bicea.org/22/63da683ab1c0d10dce3112e09d3631cc"></script>
+  </div>
 </div>
 <footer><div class="container" id="foot"></div></footer>
 <div id="toastbox"></div>
@@ -559,6 +566,43 @@ async function vReset(){
   };
 }
 
+// ---------- حفظ مسودة الإعلان تلقائيًا ----------
+const DRAFT_TEXT = ['p-title','p-price','p-area','p-rooms','p-bath','p-floor','p-desc','p-advname','p-phone','p-whats'];
+const DRAFT_SEL = ['p-ltype','p-ptype','p-advtype','p-gov','p-city','p-dist'];
+const DRAFT_CHK = ['p-fin','p-showphone','p-showwhats'];
+let DRAFT_CTX = null;
+function draftKey(editId){ return 'tasweeqi_draft_' + (editId ? 'edit-' + editId : 'new') + '_' + (SESSION && SESSION.user ? SESSION.user.id : 'guest'); }
+function draftSave(key){
+  const d = {v:1, at:Date.now()};
+  DRAFT_TEXT.concat(DRAFT_SEL).forEach(id => { const el = document.getElementById(id); if (el) d[id] = el.value; });
+  DRAFT_CHK.forEach(id => { const el = document.getElementById(id); if (el) d[id] = el.checked; });
+  const empty = DRAFT_TEXT.every(id => !d[id]) && !d['p-gov'] && !d['p-desc'];
+  try { if (empty) localStorage.removeItem(key); else localStorage.setItem(key, JSON.stringify(d)); } catch(e){}
+}
+function draftRead(key){
+  try {
+    const d = JSON.parse(localStorage.getItem(key) || 'null');
+    if (!d || d.v !== 1) return null;
+    if (Date.now() - (d.at || 0) > 14 * 86400000) { localStorage.removeItem(key); return null; }
+    return d;
+  } catch(e){ return null; }
+}
+function draftClear(key){ try { localStorage.removeItem(key); } catch(e){} }
+function arNum(n, one, two, few, many){
+  return n === 1 ? one : n === 2 ? two : (n >= 3 && n <= 10) ? n + ' ' + few : n + ' ' + many;
+}
+function draftAge(d){
+  const m = Math.max(0, Math.round((Date.now() - (d.at || 0)) / 60000));
+  if (m < 1) return 'من لحظات';
+  if (m < 60) return 'من ' + arNum(m, 'دقيقة', 'دقيقتين', 'دقائق', 'دقيقة');
+  const h = Math.round(m / 60);
+  if (h < 24) return 'من ' + arNum(h, 'ساعة', 'ساعتين', 'ساعات', 'ساعة');
+  const dd = Math.round(h / 24);
+  return 'من ' + arNum(dd, 'يوم', 'يومين', 'أيام', 'يوم');
+}
+window.addEventListener('pagehide', () => { if (DRAFT_CTX) DRAFT_CTX.save(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && DRAFT_CTX) DRAFT_CTX.save(); });
+
 // ---------- إضافة / تعديل عقار ----------
 function compressImage(file){
   return new Promise((resolve, reject) => {
@@ -589,6 +633,7 @@ async function vAdd(editId){
   const v = (k, d) => existing ? (existing[k] ?? d ?? '') : (d ?? '');
   app.innerHTML = `<section style="max-width:640px;margin:20px auto"><div class="panel">
   <h2 class="sec">${existing ? 'تعديل الإعلان' : 'أضف عقارك'} ${existing ? '<span class="status st-' + existing.status + '">' + statusAr(existing.status) + '</span>' : ''}</h2>
+  <div id="p-draft" class="draft-note" style="display:none"></div>
   ${existing && existing.status === 'rejected' && existing.rejection_reason ? `<p class="status st-rejected">سبب الرفض: ${esc(existing.rejection_reason)}</p>` : ''}
   <label>عنوان الإعلان *</label><input id="p-title" maxlength="120" value="${esc(v('title'))}" placeholder="مثال: شقة 120م بالدقي للبيع">
   <div class="filters">
@@ -618,12 +663,54 @@ async function vAdd(editId){
   <label><input type="checkbox" id="p-showwhats" style="width:auto" ${v('show_whatsapp', true) ? 'checked' : ''}> أوافق على إظهار رقم واتساب في الإعلان</label>
   <label><input type="checkbox" id="p-terms" style="width:auto"> أوافق على <a href="#/terms" target="_blank">شروط النشر</a> وأقر بصحة البيانات *</label>
   <button class="btn" id="p-go" style="width:100%;margin-top:14px">${existing ? 'حفظ التعديلات (يعود للمراجعة)' : 'نشر الإعلان (بعد مراجعة الإدارة)'}</button>
+  <p id="p-draft-state" style="font-size:.82rem;color:var(--mut);margin-top:8px">المسودة بتتحفظ تلقائيًا على جهازك، فلو خرجت من الموقع ورجعت هتلاقي اللي كتبته.</p>
   </div></section>`;
   await wireGeoSelects('p');
   document.getElementById('p-ltype').value = v('listing_type', 'sale');
   document.getElementById('p-ptype').value = v('property_type', 'شقة');
   document.getElementById('p-advtype').value = v('advertiser_type', 'owner');
+  const dkey = draftKey(editId);
   if (existing) presetGeo('p', existing.governorate_id, existing.city_id, existing.district_id);
+  else {
+    const d = draftRead(dkey);
+    if (d) {
+      DRAFT_TEXT.forEach(id => { const el = document.getElementById(id); if (el && d[id] !== undefined && d[id] !== null) el.value = d[id]; });
+      ['p-ltype','p-ptype','p-advtype'].forEach(id => { const el = document.getElementById(id); if (el && d[id]) el.value = d[id]; });
+      DRAFT_CHK.forEach(id => { const el = document.getElementById(id); if (el && d[id] !== undefined) el.checked = !!d[id]; });
+      const note = document.getElementById('p-draft');
+      if (note) {
+        note.style.display = 'block';
+        note.innerHTML = '<b>رجّعنا لك المسودة اللي كتبتها ' + draftAge(d) + '.</b> كمّل عادي، أو <a href="#" id="p-draft-clear">امسحها وابدأ من جديد</a>.' +
+          '<br><span style="font-size:.85rem">الصور مش بتتحفظ في المسودة، فاختارها تاني قبل النشر.</span>';
+        document.getElementById('p-draft-clear').onclick = ev => {
+          ev.preventDefault(); draftClear(dkey);
+          DRAFT_TEXT.forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+          document.getElementById('p-ltype').value = 'sale';
+          document.getElementById('p-ptype').value = 'شقة';
+          document.getElementById('p-advtype').value = 'owner';
+          DRAFT_CHK.forEach(id => { const el = document.getElementById(id); if (el) el.checked = (id !== 'p-fin'); });
+          const gg = document.getElementById('p-gov');
+          if (gg) { gg.value = ''; gg.dispatchEvent(new Event('change')); }
+          note.style.display = 'none'; toast('تم مسح المسودة');
+        };
+      }
+      if (d['p-gov']) presetGeo('p', +d['p-gov'], d['p-city'] ? +d['p-city'] : null, d['p-dist'] ? +d['p-dist'] : null);
+    }
+  }
+  if (!existing) {
+    DRAFT_CTX = { key: dkey, save: () => draftSave(dkey) };
+    let dTimer = null;
+    const dLater = () => {
+      clearTimeout(dTimer);
+      dTimer = setTimeout(() => {
+        draftSave(dkey);
+        const st = document.getElementById('p-draft-state');
+        if (st) st.textContent = 'المسودة اتحفظت تلقائيًا ✓';
+      }, 300);
+    };
+    DRAFT_TEXT.concat(DRAFT_SEL).forEach(id => { const el = document.getElementById(id); if (el) { el.addEventListener('input', dLater); el.addEventListener('change', dLater); } });
+    DRAFT_CHK.forEach(id => { const el = document.getElementById(id); if (el) el.addEventListener('change', dLater); });
+  }
   const delImgs = new Set();
   document.querySelectorAll('#p-imgs-old .chip').forEach(ch => ch.onclick = () => {
     delImgs.add(ch.dataset.imgid); ch.remove();
@@ -673,6 +760,7 @@ async function vAdd(editId){
         const { error: e2 } = await sb.from('property_images').insert({property_id: pid, storage_path: path, position: startPos + i});
         if (e2) throw e2;
       }
+      draftClear(dkey); DRAFT_CTX = null;
       toast(existing ? 'تم الحفظ، إعلانك الآن قيد المراجعة' : 'تم استلام إعلانك، سيُنشر بعد مراجعة الإدارة');
       location.hash = '#/my';
     } catch (e) { toast('حدث خطأ: ' + (e.message || ''), true); btn.disabled = false; btn.textContent = 'حاول مجددًا'; }
@@ -837,6 +925,7 @@ function vStatic(kind){
 
 // ---------- الموجّه ----------
 async function route(){
+  if (DRAFT_CTX) { DRAFT_CTX.save(); DRAFT_CTX = null; }
   const raw = location.hash.slice(1) || '/';
   if (raw.includes('type=recovery') || raw.startsWith('access_token')) return vReset();
   const [path, qs] = raw.split('?');
