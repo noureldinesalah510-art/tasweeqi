@@ -26,6 +26,8 @@ main{max-width:1100px;margin:18px auto;padding:0 14px}
 input,select,textarea{width:100%;padding:8px;border:1px solid var(--bd);border-radius:9px;font-family:inherit;font-size:.95rem}
 label{font-weight:700;font-size:.88rem;display:block;margin:8px 0 3px}
 table{width:100%;border-collapse:collapse;font-size:.9rem}
+.tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.tw table{min-width:640px}
 th,td{padding:7px;border-bottom:1px solid var(--bd);text-align:right;vertical-align:top}
 th{background:#f0f5f8}
 .stat{display:inline-block;background:#fff;border:1px solid var(--bd);border-radius:12px;padding:14px 20px;margin:4px;text-align:center;min-width:130px}
@@ -60,9 +62,10 @@ let UID = null;
 document.getElementById('out').onclick = async e => { e.preventDefault(); await sb.auth.signOut(); location.href = 'index.html'; };
 
 const TABS = [['stats','الإحصائيات'],['review','مراجعة الإعلانات'],['props','كل العقارات'],['payments','طلبات الدفع'],
-  ['featured','الإعلانات المميزة'],['users','المستخدمون'],['geo','الجغرافيا'],['reports','البلاغات'],
+  ['featured','الإعلانات المميزة'],['support','الدعم الفني'],['users','المستخدمون'],['geo','الجغرافيا'],['reports','البلاغات'],
   ['settings','الإعدادات'],['logs','سجل العمليات']];
 let CUR = 'stats';
+let PROPS_FILTER_USER = null;
 function shell(){
   app.innerHTML = `<div class="tabs">${TABS.map(t => `<button data-t="${t[0]}" class="${CUR===t[0]?'on':''}">${t[1]}</button>`).join('')}</div><div id="body"></div>`;
   app.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { CUR = b.dataset.t; shell(); VIEWS[CUR](); });
@@ -173,11 +176,16 @@ async function vProps(){
   body.innerHTML = `<div class="panel" style="display:flex;gap:8px;flex-wrap:wrap;align-items:end">
     <div><label>الحالة</label><select id="pp-st"><option value="">الكل</option><option value="approved">منشور</option><option value="pending">قيد المراجعة</option><option value="paused">موقوف</option><option value="rejected">مرفوض</option></select></div>
     <div><label>بحث بالعنوان</label><input id="pp-q"></div>
-    <button class="btn" id="pp-go">عرض</button></div><div id="pp-list"></div>`;
+    <button class="btn" id="pp-go">عرض</button></div>
+    ${PROPS_FILTER_USER ? '<div class="panel" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="mut">مفلتر على إعلانات مستخدم واحد</span><button class="btn sec" id="pp-unfilter">إظهار كل الإعلانات</button></div>' : ''}
+    <div id="pp-list"></div>`;
+  const uf = document.getElementById('pp-unfilter');
+  if (uf) uf.onclick = () => { PROPS_FILTER_USER = null; vProps(); };
   async function load(){
     let q = sb.from('properties').select('*, governorates(name_ar), cities(name_ar)').order('created_at', {ascending:false}).limit(100);
     const st = document.getElementById('pp-st').value, t = document.getElementById('pp-q').value.trim();
     if (st) q = q.eq('status', st); if (t) q = q.ilike('title', '%' + t + '%');
+    if (PROPS_FILTER_USER) q = q.eq('user_id', PROPS_FILTER_USER);
     const { data } = await q;
     const uids = [...new Set((data || []).map(p => p.user_id))];
     const { data: profs } = uids.length ? await sb.from('profiles').select('id,full_name').in('id', uids) : {data: []};
@@ -341,6 +349,121 @@ async function vFeatured(){
   await load();
 }
 
+// ---------- الدعم الفني ----------
+const SUP_CAT = {account:'حساب', listing:'إعلان', payment:'دفع', technical:'تقني', data:'بيانات', suggest:'اقتراح', other:'تاني'};
+const SUP_ST = {open:'مفتوحة', answered:'تم الرد', closed:'مغلقة'};
+const adminLog = (action, entity, id, details) =>
+  sb.rpc('log_admin', {p_action: action, p_entity: entity, p_entity_id: String(id || ''), p_details: details || null});
+
+async function editUserContact(uid){
+  const { data: p } = await sb.from('profiles').select('id,full_name,phone').eq('id', uid).maybeSingle();
+  if (!p) { toast('المستخدم غير موجود', true); return; }
+  const name = prompt('اسم المستخدم:', p.full_name || ''); if (name === null) return;
+  const phone = prompt('رقم الهاتف:', p.phone || ''); if (phone === null) return;
+  const { error } = await sb.from('profiles').update({full_name: name.trim(), phone: phone.trim()}).eq('id', uid);
+  if (error) { toast('خطأ: ' + error.message, true); return; }
+  await adminLog('edit_user_contact', 'profiles', uid, {name: name.trim(), phone: phone.trim()});
+  toast('تم تحديث بيانات المستخدم');
+}
+
+async function toggleUserSuspend(uid){
+  const { data: p } = await sb.from('profiles').select('id,is_suspended,full_name').eq('id', uid).maybeSingle();
+  if (!p) { toast('المستخدم غير موجود', true); return; }
+  const next = !p.is_suspended;
+  if (!confirm((next ? 'إيقاف' : 'رفع الإيقاف عن') + ' حساب ' + (p.full_name || '') + '؟')) return;
+  const { error } = await sb.from('profiles').update({is_suspended: next}).eq('id', uid);
+  if (error) { toast('خطأ: ' + error.message, true); return; }
+  await adminLog(next ? 'suspend_user' : 'unsuspend_user', 'profiles', uid);
+  toast(next ? 'تم إيقاف الحساب' : 'تم رفع الإيقاف');
+}
+
+async function sendPasswordReset(uid){
+  const { data: p } = await sb.from('profiles').select('*').eq('id', uid).maybeSingle();
+  let email = (p && p.email) || '';
+  const typed = prompt('إرسال رابط إعادة تعيين كلمة المرور إلى بريد:' + (p && p.full_name ? '\n(' + p.full_name + ')' : ''), email);
+  if (typed === null) return;
+  email = typed.trim();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { toast('بريد إلكتروني غير صحيح', true); return; }
+  if (!confirm('نبعت رابط إعادة تعيين كلمة المرور إلى ' + email + '؟\nالمستخدم هو اللي يحدد كلمة المرور الجديدة من الرابط.')) return;
+  const { error } = await sb.auth.resetPasswordForEmail(email, {
+    redirectTo: location.origin + location.pathname.replace(/admin\.html?$/, 'index.html')
+  });
+  if (error) { toast('تعذر الإرسال: ' + error.message, true); return; }
+  await adminLog('send_password_reset', 'profiles', uid, {email});
+  toast('تم إرسال رابط إعادة التعيين إلى ' + email);
+}
+
+async function vSupport(){
+  const body = document.getElementById('body');
+  body.innerHTML = `<div class="panel" style="display:flex;gap:8px;flex-wrap:wrap;align-items:end">
+    <div><label>الحالة</label><select id="sup-st"><option value="">الكل</option><option value="open">مفتوحة</option>
+      <option value="answered">تم الرد</option><option value="closed">مغلقة</option></select></div>
+    <button class="btn" id="sup-go">عرض</button></div><div id="sup-list"></div>`;
+  async function load(){
+    let q = sb.from('support_tickets').select('*').order('created_at', {ascending:false}).limit(100);
+    const st = document.getElementById('sup-st').value;
+    if (st) q = q.eq('status', st);
+    const { data, error } = await q;
+    const list = document.getElementById('sup-list');
+    if (error) {
+      list.innerHTML = '<p class="empty">تعذر تحميل التذاكر: ' + esc(error.message) +
+        (/does not exist|schema cache/i.test(error.message) ? '<br><span class="mut">شغّل ملف support.sql في Supabase أولًا.</span>' : '') + '</p>';
+      return;
+    }
+    list.innerHTML = (data || []).map(t => `<div class="panel">
+      <span class="status ${t.status === 'answered' ? 'st-approved' : t.status === 'closed' ? 'st-paused' : 'st-pending'}">${SUP_ST[t.status] || t.status}</span>
+      <b style="margin-inline-start:6px">${esc(t.name || 'زائر')}</b>
+      <span class="mut"> • ${esc(SUP_CAT[t.category] || t.category)} • ${dstr(t.created_at)} • كود <b dir="ltr">${esc(t.code)}</b></span>
+      <div class="mut">تواصل: <span dir="ltr">${esc(t.contact || '')}</span>${t.user_id ? ' • حساب مسجّل' : ' • زائر بدون حساب'}</div>
+      <p style="margin:8px 0;white-space:pre-wrap" dir="auto">${esc(t.message)}</p>
+      ${t.reply ? `<div style="background:#f8fafc;border:1px solid var(--bd);border-radius:10px;padding:8px;margin-bottom:8px"><b>الرد الحالي:</b> <span style="white-space:pre-wrap">${esc(t.reply)}</span></div>` : ''}
+      <label>الرد على المستخدم</label><textarea id="rep-${t.id}" rows="3" dir="auto" placeholder="اكتب الرد اللي هيظهر للمستخدم">${esc(t.reply || '')}</textarea>
+      <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn ok" data-rep="${t.id}" data-uid="${t.user_id || ''}">إرسال الرد</button>
+        <button class="btn sec" data-close="${t.id}">إغلاق التذكرة</button>
+        <button class="btn bad" data-del="${t.id}">حذف</button>
+        ${t.user_id ? `<button class="btn sec" data-uprops="${t.user_id}">إعلاناته</button>
+        <button class="btn warn" data-usus="${t.user_id}">إيقاف/رفع إيقاف حسابه</button>
+        <button class="btn sec" data-uedit="${t.user_id}">تعديل بياناته</button>
+        <button class="btn sec" data-upass="${t.user_id}">استعادة المرور</button>` : ''}
+      </div></div>`).join('') || '<p class="empty">لا توجد تذاكر</p>';
+
+    list.querySelectorAll('[data-rep]').forEach(b => b.onclick = async () => {
+      const id = b.dataset.rep, uid = b.dataset.uid;
+      const text = (document.getElementById('rep-' + id).value || '').trim();
+      if (!text) { toast('اكتب الرد الأول', true); return; }
+      const { error } = await sb.from('support_tickets').update({
+        reply: text, status: 'answered', replied_at: new Date().toISOString(), replied_by: UID
+      }).eq('id', id);
+      if (error) { toast('خطأ: ' + error.message, true); return; }
+      if (uid) await sb.rpc('notify_user', {p_user: uid, p_title: 'رد على تذكرة الدعم', p_body: text.slice(0, 300)});
+      await adminLog('reply_support', 'support_tickets', id);
+      toast('تم إرسال الرد'); load();
+    });
+    list.querySelectorAll('[data-close]').forEach(b => b.onclick = async () => {
+      const { error } = await sb.from('support_tickets').update({status: 'closed'}).eq('id', b.dataset.close);
+      if (error) { toast('خطأ: ' + error.message, true); return; }
+      await adminLog('close_support', 'support_tickets', b.dataset.close);
+      toast('تم إغلاق التذكرة'); load();
+    });
+    list.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+      if (!confirm('حذف التذكرة نهائيًا؟')) return;
+      const { error } = await sb.from('support_tickets').delete().eq('id', b.dataset.del);
+      if (error) { toast('خطأ: ' + error.message, true); return; }
+      await adminLog('delete_support', 'support_tickets', b.dataset.del);
+      toast('تم الحذف'); load();
+    });
+    list.querySelectorAll('[data-uprops]').forEach(b => b.onclick = () => {
+      PROPS_FILTER_USER = b.dataset.uprops; CUR = 'props'; shell(); VIEWS.props();
+    });
+    list.querySelectorAll('[data-usus]').forEach(b => b.onclick = () => toggleUserSuspend(b.dataset.usus));
+    list.querySelectorAll('[data-uedit]').forEach(b => b.onclick = () => editUserContact(b.dataset.uedit));
+    list.querySelectorAll('[data-upass]').forEach(b => b.onclick = () => sendPasswordReset(b.dataset.upass));
+  }
+  document.getElementById('sup-go').onclick = load;
+  await load();
+}
+
 // ---------- المستخدمون ----------
 async function vUsers(){
   const body = document.getElementById('body');
@@ -348,14 +471,33 @@ async function vUsers(){
   const counts = {};
   const { data: props } = await sb.from('properties').select('user_id');
   (props || []).forEach(p => counts[p.user_id] = (counts[p.user_id] || 0) + 1);
-  body.innerHTML = `<table><tr><th>الاسم</th><th>الهاتف</th><th>الدور</th><th>إعلانات</th><th>إجراءات</th></tr>
-  ${(data || []).map(u => `<tr><td>${esc(u.full_name || '-')}${u.is_suspended ? ' <span class="status st-rejected">موقوف</span>' : ''}</td>
-    <td dir="ltr">${esc(u.phone || '-')}</td><td>${u.role === 'admin' ? 'مدير' : 'مستخدم'}</td><td>${counts[u.id] || 0}</td>
-    <td>${u.id !== UID ? `<button class="btn ${u.is_suspended ? 'ok' : 'bad'}" data-sus="${u.id}" data-v="${u.is_suspended ? 0 : 1}">${u.is_suspended ? 'رفع الإيقاف' : 'إيقاف'}</button>` : '<span class="mut">أنت</span>'}</td></tr>`).join('')}</table>`;
+  const actions = u => `<div style="display:flex;gap:6px;flex-wrap:wrap">
+      ${u.id !== UID ? `<button class="btn ${u.is_suspended ? 'ok' : 'bad'}" data-sus="${u.id}" data-v="${u.is_suspended ? 0 : 1}">${u.is_suspended ? 'رفع الإيقاف' : 'إيقاف'}</button>` : '<span class="mut" style="align-self:center">أنت</span>'}
+      <button class="btn sec" data-uedit="${u.id}">تعديل بياناته</button>
+      <button class="btn sec" data-uprops="${u.id}">إعلاناته</button>
+      <button class="btn sec" data-upass="${u.id}">استعادة المرور</button></div>`;
+  if (window.innerWidth < 700) {
+    body.innerHTML = (data || []).map(u => `<div class="panel" style="padding:10px;margin-bottom:8px">
+      <div><b>${esc(u.full_name || '-')}</b> ${u.is_suspended ? '<span class="status st-rejected">موقوف</span>' : ''}
+        <span class="mut" style="font-size:.85rem">${u.role === 'admin' ? 'مدير' : 'مستخدم'} • ${counts[u.id] || 0} إعلان</span></div>
+      <div class="mut" dir="ltr" style="font-size:.85rem;text-align:right">${esc(u.phone || '-')}${u.email ? ' • ' + esc(u.email) : ''}</div>
+      ${actions(u)}</div>`).join('') || '<p class="empty">لا يوجد مستخدمون</p>';
+  } else {
+    body.innerHTML = `<div class="tw"><table><tr><th>الاسم</th><th>الهاتف</th><th>البريد</th><th>الدور</th><th>إعلانات</th><th>إجراءات</th></tr>
+    ${(data || []).map(u => `<tr><td>${esc(u.full_name || '-')}${u.is_suspended ? ' <span class="status st-rejected">موقوف</span>' : ''}</td>
+      <td dir="ltr">${esc(u.phone || '-')}</td><td dir="ltr" style="font-size:.85rem">${esc(u.email || '-')}</td>
+      <td>${u.role === 'admin' ? 'مدير' : 'مستخدم'}</td><td>${counts[u.id] || 0}</td>
+      <td style="white-space:nowrap">${actions(u)}</td></tr>`).join('')}</table></div>`;
+  }
+  body.querySelectorAll('[data-upass]').forEach(b => b.onclick = () => sendPasswordReset(b.dataset.upass));
+  body.querySelectorAll('[data-uedit]').forEach(b => b.onclick = () => editUserContact(b.dataset.uedit));
+  body.querySelectorAll('[data-uprops]').forEach(b => b.onclick = () => {
+    PROPS_FILTER_USER = b.dataset.uprops; CUR = 'props'; shell(); VIEWS.props();
+  });
   body.querySelectorAll('[data-sus]').forEach(b => b.onclick = async () => {
     const { error } = await sb.from('profiles').update({is_suspended: b.dataset.v === '1'}).eq('id', b.dataset.sus);
     toast(error ? 'خطأ' : 'تم', !!error);
-    if (!error) { await sb.rpc('log_admin', {p_action: b.dataset.v === '1' ? 'suspend_user' : 'unsuspend_user', p_entity: 'profiles', p_entity_id: b.dataset.sus}); vUsers(); }
+    if (!error) { await adminLog(b.dataset.v === '1' ? 'suspend_user' : 'unsuspend_user', 'profiles', b.dataset.sus); vUsers(); }
   });
 }
 
@@ -460,7 +602,7 @@ async function vLogs(){
 
 // ---------- الإقلاع ----------
 const VIEWS = {stats: vStats, review: vReview, props: vProps, payments: vPayments, featured: vFeatured,
-  users: vUsers, geo: vGeo, reports: vReports, settings: vSettings, logs: vLogs};
+  support: vSupport, users: vUsers, geo: vGeo, reports: vReports, settings: vSettings, logs: vLogs};
 (async function boot(){
   const { data: { session } } = await sb.auth.getSession();
   if (!session) { app.innerHTML = '<p class="empty">سجّل الدخول من <a href="index.html#/login">صفحة الدخول</a> أولًا</p>'; return; }
