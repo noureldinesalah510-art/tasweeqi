@@ -60,7 +60,8 @@ let UID = null;
 document.getElementById('out').onclick = async e => { e.preventDefault(); await sb.auth.signOut(); location.href = 'index.html'; };
 
 const TABS = [['stats','الإحصائيات'],['review','مراجعة الإعلانات'],['props','كل العقارات'],['payments','طلبات الدفع'],
-  ['users','المستخدمون'],['geo','الجغرافيا'],['reports','البلاغات'],['settings','الإعدادات'],['logs','سجل العمليات']];
+  ['featured','الإعلانات المميزة'],['users','المستخدمون'],['geo','الجغرافيا'],['reports','البلاغات'],
+  ['settings','الإعدادات'],['logs','سجل العمليات']];
 let CUR = 'stats';
 function shell(){
   app.innerHTML = `<div class="tabs">${TABS.map(t => `<button data-t="${t[0]}" class="${CUR===t[0]?'on':''}">${t[1]}</button>`).join('')}</div><div id="body"></div>`;
@@ -205,6 +206,86 @@ async function vPayments(){
   body.querySelectorAll('[data-no]').forEach(b => b.onclick = () => reject(b.dataset.no, false));
 }
 
+// ---------- الإعلانات المميزة (تحكم كامل) ----------
+const arDays = n => n === 1 ? 'يوم واحد' : n === 2 ? 'يومين' : (n >= 3 && n <= 10) ? n + ' أيام' : n + ' يوم';
+const dshort = t => new Date(t).toLocaleDateString('ar-EG', {year:'numeric', month:'2-digit', day:'2-digit'});
+async function vFeatured(){
+  const body = document.getElementById('body');
+  body.innerHTML = `<div class="panel" style="display:flex;gap:8px;flex-wrap:wrap;align-items:end">
+    <div><label>الحالة</label><select id="f-st"><option value="">الكل</option><option value="active">نشط</option><option value="paused">موقوف مؤقتًا</option><option value="ended">منتهي</option></select></div>
+    <div><label>بحث بعنوان الإعلان</label><input id="f-q" placeholder="جزء من العنوان"></div>
+    <button class="btn" id="f-go">عرض</button></div><div id="f-list"></div>`;
+  const stateOf = f => f.paused_at ? 'paused' : (new Date(f.ends_at).getTime() > Date.now() ? 'active' : 'ended');
+  const stTxt = {active:'نشط', paused:'موقوف مؤقتًا', ended:'منتهي'};
+  const stCls = {active:'st-approved', paused:'st-paused', ended:'st-rejected'};
+  const daysLeft = f => {
+    const end = new Date(f.paused_at ? (f.paused_ends_at || f.ends_at) : f.ends_at).getTime();
+    const start = f.paused_at ? new Date(f.paused_at).getTime() : Date.now();
+    return Math.max(0, Math.ceil((end - start) / 86400000));
+  };
+  async function load(){
+    const { data, error } = await sb.from('featured_properties')
+      .select('*, properties(id,title,price,status,user_id,governorates(name_ar),cities(name_ar))')
+      .order('created_at', {ascending:false}).limit(200);
+    if (error) {
+      document.getElementById('f-list').innerHTML = '<p class="empty">تعذر تحميل الإعلانات المميزة: ' + esc(error.message) + '</p>';
+      return;
+    }
+    const st = document.getElementById('f-st').value, q = document.getElementById('f-q').value.trim();
+    let rows = (data || []);
+    if (st) rows = rows.filter(f => stateOf(f) === st);
+    if (q) rows = rows.filter(f => ((f.properties && f.properties.title) || '').indexOf(q) !== -1);
+    document.getElementById('f-list').innerHTML = rows.map(f => {
+      const s = stateOf(f), p = f.properties || {};
+      return `<div class="panel">
+        <div><b>${esc(p.title || 'إعلان غير موجود')}</b> ${p.price ? '• ' + fmt(p.price) : ''}</div>
+        <div style="margin:5px 0"><span class="status ${stCls[s]}">${stTxt[s]}</span>
+          ${s === 'ended' ? '' : ' <span class="mut">متبقي ' + arDays(daysLeft(f)) + '</span>'}</div>
+        <div class="mut">${esc((p.governorates && p.governorates.name_ar) || '')}${p.cities ? ' - ' + esc(p.cities.name_ar) : ''}</div>
+        <div class="mut"><span style="white-space:nowrap">بدأ ${dshort(f.starts_at)}</span> • <span style="white-space:nowrap">ينتهي ${dshort(f.ends_at)}</span>${f.paused_at ? ' • <span style="white-space:nowrap">موقوف من ' + dshort(f.paused_at) + '</span>' : ''}</div>
+        <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+          ${p.id ? `<a class="btn sec" href="index.html#/property/${p.id}" target="_blank">عرض الإعلان</a>` : ''}
+          ${s === 'active' ? `<button class="btn warn" data-pause="${f.id}">إيقاف مؤقت</button><button class="btn bad" data-stop="${f.id}">إنهاء التمييز</button>` : ''}
+          ${s === 'paused' ? `<button class="btn ok" data-resume="${f.id}">استئناف</button><button class="btn bad" data-stop="${f.id}">إنهاء التمييز</button>` : ''}
+          <button class="btn sec" data-ext="${f.id}">تمديد</button>
+          <button class="btn bad" data-del="${f.id}">حذف السجل</button>
+        </div></div>`;
+    }).join('') || '<p class="empty">لا توجد إعلانات مميزة</p>';
+    const list = document.getElementById('f-list');
+    const call = async (fn, args, okMsg) => {
+      const { error } = await sb.rpc(fn, args);
+      if (error) {
+        const m = /not authorized/i.test(error.message) ? 'صلاحية المدير غير مؤكدة، سجّل الخروج وادخل تاني'
+          : /could not find|does not exist|schema cache/i.test(error.message) ? 'شغّل ملف featured-controls.sql في Supabase أولًا'
+          : error.message;
+        toast('خطأ: ' + m, true); return;
+      }
+      toast(okMsg); load();
+    };
+    list.querySelectorAll('[data-pause]').forEach(b => b.onclick = () => {
+      if (!confirm('إيقاف التمييز مؤقتًا؟ الإعلان هيختفي من قسم المميز، والمدة المتبقية محفوظة.')) return;
+      call('admin_pause_featured', {p_id: b.dataset.pause}, 'تم الإيقاف المؤقت');
+    });
+    list.querySelectorAll('[data-resume]').forEach(b => b.onclick = () =>
+      call('admin_resume_featured', {p_id: b.dataset.resume}, 'تم استئناف التمييز'));
+    list.querySelectorAll('[data-stop]').forEach(b => b.onclick = () => {
+      if (!confirm('إنهاء التمييز نهائيًا الآن؟')) return;
+      call('admin_stop_featured', {p_id: b.dataset.stop}, 'تم إنهاء التمييز');
+    });
+    list.querySelectorAll('[data-ext]').forEach(b => b.onclick = () => {
+      const d = prompt('عدد أيام التمديد:', '7'); if (d === null) return;
+      const n = +d; if (!n || n < 1 || n > 365) { toast('عدد أيام غير صحيح', true); return; }
+      call('admin_extend_featured', {p_id: b.dataset.ext, p_days: n}, 'تم تمديد التمييز ' + arDays(n));
+    });
+    list.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
+      if (!confirm('حذف سجل التمييز نهائيًا؟ الإعلان نفسه مش هيتحذف.')) return;
+      call('admin_delete_featured', {p_id: b.dataset.del}, 'تم حذف سجل التمييز');
+    });
+  }
+  document.getElementById('f-go').onclick = load;
+  await load();
+}
+
 // ---------- المستخدمون ----------
 async function vUsers(){
   const body = document.getElementById('body');
@@ -323,7 +404,8 @@ async function vLogs(){
 }
 
 // ---------- الإقلاع ----------
-const VIEWS = {stats: vStats, review: vReview, props: vProps, payments: vPayments, users: vUsers, geo: vGeo, reports: vReports, settings: vSettings, logs: vLogs};
+const VIEWS = {stats: vStats, review: vReview, props: vProps, payments: vPayments, featured: vFeatured,
+  users: vUsers, geo: vGeo, reports: vReports, settings: vSettings, logs: vLogs};
 (async function boot(){
   const { data: { session } } = await sb.auth.getSession();
   if (!session) { app.innerHTML = '<p class="empty">سجّل الدخول من <a href="index.html#/login">صفحة الدخول</a> أولًا</p>'; return; }
