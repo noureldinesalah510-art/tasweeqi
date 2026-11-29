@@ -334,6 +334,14 @@ function bindFavButtons(root){
   });
 }
 
+// ---------- بوابة الدخول لتفاصيل الإعلان ----------
+document.addEventListener('click', e => {
+  const a = e.target && e.target.closest ? e.target.closest('a[href^="#/property/"]') : null;
+  if (!a || SESSION) return;
+  e.preventDefault();
+  gateProperty(a.getAttribute('href').split('/')[2]);
+});
+
 // ---------- الرئيسية ----------
 async function vHome(){
   document.title = setting('site_name','تسويقي') + ' - عقارات مصر';
@@ -577,6 +585,16 @@ async function vFinancing(){
 
 // ---------- الدخول والتسجيل ----------
 function siteUrl(){ return location.origin + location.pathname; }
+const NEXT_KEY = 'tasweeqi_next';
+function setNext(h){ try { if (h) localStorage.setItem(NEXT_KEY, h); } catch(e){} }
+function peekNext(){ try { return localStorage.getItem(NEXT_KEY) || ''; } catch(e){ return ''; } }
+function takeNext(){ const n = peekNext(); try { localStorage.removeItem(NEXT_KEY); } catch(e){} return n; }
+function goNext(fallback){ const n = takeNext(); location.hash = (n && n.indexOf('#/') === 0) ? n : (fallback || '#/'); }
+function gateProperty(pid){
+  setNext('#/property/' + pid);
+  toast('سجّل الدخول أو أنشئ حسابًا لعرض تفاصيل الإعلان', true);
+  location.hash = '#/login';
+}
 function authLinkInfo(){
   const h = new URLSearchParams((location.hash || '').replace(/^#/, ''));
   const q = new URLSearchParams(location.search || '');
@@ -596,6 +614,7 @@ function vLogin(){
   document.title = 'تسجيل الدخول - تسويقي';
   app.innerHTML = `<section style="max-width:420px;margin:30px auto"><div class="panel">
   <h2 class="sec">تسجيل الدخول</h2>
+  ${peekNext() ? '<div class="draft-note" style="margin:0 0 12px">تفاصيل الإعلان متاحة للأعضاء. سجّل الدخول أو أنشئ حسابًا، وهنرجّعك لنفس الإعلان بعد كده.</div>' : ''}
   <label>البريد الإلكتروني</label><input type="email" id="l-email" dir="ltr">
   <label>كلمة المرور</label><input type="password" id="l-pass" dir="ltr">
   <button class="btn" id="l-go" style="width:100%;margin-top:14px">دخول</button>
@@ -605,7 +624,7 @@ function vLogin(){
     const { error } = await sb.auth.signInWithPassword({email: document.getElementById('l-email').value.trim(),
       password: document.getElementById('l-pass').value});
     if (error) { toast('بيانات الدخول غير صحيحة أو البريد غير مؤكد', true); return; }
-    await refreshAuth(); renderNav(); location.hash = '#/'; toast('أهلًا بك');
+    await refreshAuth(); renderNav(); toast('أهلًا بك'); goNext('#/');
   };
   document.getElementById('l-forgot').onclick = async (e) => {
     e.preventDefault();
@@ -619,6 +638,7 @@ function vSignup(){
   document.title = 'حساب جديد - تسويقي';
   app.innerHTML = `<section style="max-width:420px;margin:30px auto"><div class="panel">
   <h2 class="sec">إنشاء حساب</h2>
+  ${peekNext() ? '<div class="draft-note" style="margin:0 0 12px">بعد إنشاء الحساب هنرجّعك لنفس الإعلان اللي كنت بتفتحه.</div>' : ''}
   <label>الاسم</label><input id="s-name">
   <label>رقم الهاتف</label><input id="s-phone" dir="ltr" placeholder="01xxxxxxxxx">
   <label>البريد الإلكتروني</label><input type="email" id="s-email" dir="ltr">
@@ -633,8 +653,8 @@ function vSignup(){
     const { error } = await sb.auth.signUp({email, password: pass, options: {data: {full_name: name, phone}, emailRedirectTo: siteUrl()}});
     if (error) { toast('تعذر إنشاء الحساب: ' + error.message, true); return; }
     await refreshAuth(); renderNav();
-    if (SESSION) { location.hash = '#/'; toast('تم إنشاء حسابك، أهلًا بك'); }
-    else { location.hash = '#/login'; toast('تم التسجيل. أكّد بريدك من الرسالة ثم سجّل الدخول'); }
+    if (SESSION) { toast('تم إنشاء حسابك، أهلًا بك'); goNext('#/'); }
+    else { location.hash = '#/login'; toast('تم التسجيل. أكّد بريدك من الرسالة، وهترجع للإعلان تلقائيًا بعد التأكيد'); }
   };
 }
 async function vReset(){
@@ -1284,7 +1304,11 @@ async function route(){
   trackView();
   if (path === '/' || path === '') return vHome();
   if (path === '/browse') return vBrowse(params);
-  if (path.startsWith('/property/')) return vProperty(path.split('/')[2]);
+  if (path.startsWith('/property/')) {
+    const pid = path.split('/')[2];
+    if (!SESSION) { gateProperty(pid); return; }
+    return vProperty(pid);
+  }
   if (path.startsWith('/gov/')) return vGov(+path.split('/')[2]);
   if (path === '/financing') return vFinancing();
   if (path === '/support') return vSupport();
@@ -1315,14 +1339,21 @@ async function route(){
     sb.auth.onAuthStateChange(async (ev) => { await refreshAuth(); renderNav(); route(); mountSupport(); supLoadMine();
       if (ev === 'PASSWORD_RECOVERY') { clearLink(); location.hash = '#/reset'; } });
     window.addEventListener('hashchange', route);
-    const boot = async () => { await route(); mountSupport(); supLoadMine();
+    let booted = false;
+    const boot = async () => { if (booted) return; booted = true;
+      await route(); mountSupport(); supLoadMine();
       setInterval(supPoll, 120000);
       document.addEventListener('visibilitychange', () => { if (!document.hidden) supPoll(); }); };
     if (LINK.type === 'recovery' && SESSION) {
       clearLink(); location.hash = '#/reset'; await boot(); toast('حدد كلمة مرور جديدة لحسابك'); return;
     }
     if (LINK.err) toast('الرابط منتهي أو مستخدم قبل كده، اطلب رابط جديد من صفحة الدخول', true);
-    else if (LINK.hasToken && SESSION) { clearLink(); toast('تم تأكيد بريدك وتسجيل دخولك، أهلًا بك'); }
+    else if (LINK.hasToken && SESSION) {
+      clearLink();
+      const nx = takeNext();
+      toast('تم تأكيد بريدك وتسجيل دخولك، أهلًا بك');
+      if (nx && nx.indexOf('#/') === 0) { try { history.replaceState(null, '', location.pathname + nx); } catch(e){} }
+    }
     await boot();
     setInterval(supPoll, 120000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) supPoll(); });
