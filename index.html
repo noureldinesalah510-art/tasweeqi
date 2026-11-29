@@ -140,6 +140,56 @@ function toast(msg, err){ const t = document.createElement('div'); t.className =
 function imgUrl(path){ return path ? SUPABASE_URL.replace(/\/$/,'') + '/storage/v1/object/public/property-images/' + path : ''; }
 function setting(k, dflt){ const v = SETTINGS[k]; return v === undefined || v === null ? dflt : v; }
 
+// ---------- إحصاءات مجهولة (بدون أي بيانات شخصية) ----------
+const SID_KEY = 'tasweeqi_sid', CTRY_KEY = 'tasweeqi_country';
+function getSid(){
+  let s = null;
+  try { s = localStorage.getItem(SID_KEY); } catch(e){}
+  if (!s) {
+    s = (window.crypto && crypto.randomUUID ? crypto.randomUUID() : 'x' + Date.now() + Math.random().toString(36).slice(2))
+        .replace(/-/g, '').slice(0, 32);
+    try { localStorage.setItem(SID_KEY, s); } catch(e){}
+  }
+  return s;
+}
+function deviceKind(){
+  const ua = navigator.userAgent || '';
+  if (/iPad|Tablet/i.test(ua)) return 'tablet';
+  if (/Mobi|Android|iPhone/i.test(ua)) return 'mobile';
+  return 'desktop';
+}
+async function visitorCountry(){
+  try { const c = localStorage.getItem(CTRY_KEY); if (c) return c; } catch(e){}
+  const apis = ['https://api.country.is/', 'https://ipwho.is/'];
+  for (const u of apis) {
+    try {
+      const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 3500);
+      const r = await fetch(u, {signal: ctl.signal});
+      clearTimeout(timer);
+      if (!r.ok) continue;
+      const j = await r.json();
+      const cc = String(j.country || j.country_code || '').toUpperCase();
+      if (/^[A-Z]{2}$/.test(cc)) { try { localStorage.setItem(CTRY_KEY, cc); } catch(e){} return cc; }
+    } catch(e){}
+  }
+  return null;
+}
+let LAST_VIEW = {p: '', t: 0};
+async function trackView(){
+  try {
+    const p = (location.hash.slice(1) || '/').slice(0, 200);
+    if (p === LAST_VIEW.p && Date.now() - LAST_VIEW.t < 60000) return;
+    LAST_VIEW = {p, t: Date.now()};
+    const country = await visitorCountry();
+    let ref = null;
+    try { ref = document.referrer ? new URL(document.referrer).hostname.slice(0, 120) : null; } catch(e){}
+    await sb.from('site_visits').insert({sid: getSid(), path: p, country, referrer_host: ref, device: deviceKind()});
+  } catch(e){}
+}
+function trackContact(propertyId, kind){
+  try { sb.from('contact_clicks').insert({property_id: propertyId, kind, sid: getSid()}); } catch(e){}
+}
+
 async function loadSettings(){
   const { data } = await sb.from('site_settings').select('key,value');
   (data || []).forEach(r => SETTINGS[r.key] = r.value);
@@ -437,8 +487,8 @@ async function vProperty(id){
   <div class="panel" style="margin-top:14px"><h2 class="sec">بيانات المعلن</h2>
     <p><b>${esc(p.advertiser_name)}</b> <span class="tag">${advType}</span></p>
     <div class="chips" style="margin-top:10px">
-      ${p.phone ? `<a class="btn sm" href="tel:${esc(p.phone)}">اتصال: ${esc(p.phone)}</a>` : ''}
-      ${p.whatsapp ? `<a class="btn sm" style="background:#16a34a" target="_blank" rel="noopener" href="https://wa.me/${waNum(p.whatsapp)}">واتساب</a>` : ''}
+      ${p.phone ? `<a class="btn sm" data-contact="phone" href="tel:${esc(p.phone)}">اتصال: ${esc(p.phone)}</a>` : ''}
+      ${p.whatsapp ? `<a class="btn sm" data-contact="whatsapp" style="background:#16a34a" target="_blank" rel="noopener" href="https://wa.me/${waNum(p.whatsapp)}">واتساب</a>` : ''}
       ${!p.phone && !p.whatsapp ? '<span class="mut">المعلن فضّل عدم إظهار بيانات الاتصال</span>' : ''}
       <button class="btn sm sec" id="btn-share">مشاركة</button>
       <button class="btn sm sec" id="btn-fav">${MYFAVS.has(p.id) ? '♥ في المفضلة' : '♡ أضف للمفضلة'}</button>
@@ -451,6 +501,8 @@ async function vProperty(id){
     <button class="btn sm danger" id="rep-send" style="margin-top:10px">إرسال البلاغ</button></div>
   <section><h2 class="sec">عقارات مشابهة</h2><div class="grid" id="sim"></div></section>
   </section>`;
+  document.querySelectorAll('[data-contact]').forEach(a =>
+    a.addEventListener('click', () => trackContact(p.id, a.dataset.contact)));
   const main = document.getElementById('g-main');
   document.querySelectorAll('.th img').forEach(t => t.onclick = () => {
     main.style.display = ''; main.src = t.src;
@@ -920,7 +972,10 @@ function vStatic(kind){
   const [title, key] = map[kind];
   document.title = title + ' - تسويقي';
   app.innerHTML = `<section style="max-width:700px;margin:20px auto"><div class="panel">
-  <h2 class="sec">${title}</h2><p style="white-space:pre-wrap">${esc(setting(key,''))}</p></div></section>`;
+  <h2 class="sec">${title}</h2><p style="white-space:pre-wrap">${esc(setting(key,''))}</p>
+  ${kind === 'privacy' ? `<hr style="border:0;border-top:1px solid var(--bd);margin:14px 0">
+  <h3 class="sec" style="font-size:1rem">إحصاءات مجهولة</h3>
+  <p class="mut" style="white-space:normal">بنستخدم إحصاءات مجهولة تساعدنا نحسّن الموقع: عدد الزيارات، الدولة التقريبية للزائر (من عنوان الإنترنت، بدون تخزينه)، ونوع الجهاز، وعدد الضغطات على أرقام الاتصال والواتساب في الإعلانات. مفيش تخزين لاسمك أو رقمك أو بريدك أو عنوان الإنترنت، ومفيش تتبع شخصي ولا بيع لأي بيانات. الإحصاءات دي بتظهر للإدارة بشكل مجمّع فقط.</p>` : ''}</div></section>`;
 }
 
 // ---------- الموجّه ----------
@@ -931,6 +986,7 @@ async function route(){
   const [path, qs] = raw.split('?');
   const params = new URLSearchParams(qs || '');
   window.scrollTo(0, 0);
+  trackView();
   if (path === '/' || path === '') return vHome();
   if (path === '/browse') return vBrowse(params);
   if (path.startsWith('/property/')) return vProperty(path.split('/')[2]);

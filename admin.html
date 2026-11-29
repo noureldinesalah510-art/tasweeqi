@@ -79,12 +79,67 @@ async function vStats(){
   body.innerHTML = `<div>
     <div class="stat"><b>${fmt0(pub)}</b>عقارات منشورة</div>
     <div class="stat"><b>${fmt0(pend)}</b>بانتظار المراجعة</div>
-    <div class="stat"><b>${fmt0(users)}</b>مستخدم</div>
+    <div class="stat"><b>${fmt0(users)}</b>مستخدم مسجّل</div>
     <div class="stat"><b>${fmt0(pays)}</b>طلب دفع جديد</div>
     <div class="stat"><b>${fmt0(feat)}</b>إعلان مميز حاليًا</div>
-    <div class="stat"><b>${fmt0(reps)}</b>بلاغ مفتوح</div></div>`;
+    <div class="stat"><b>${fmt0(reps)}</b>بلاغ مفتوح</div></div>
+  <div class="panel" style="margin-top:14px">
+    <div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap;justify-content:space-between">
+      <h3 style="margin:0;font-size:1.05rem">إحصاءات الموقع</h3>
+      <div style="display:flex;gap:8px;align-items:end">
+        <div><label>الفترة</label><select id="st-days" style="min-width:130px">
+          <option value="7">آخر 7 أيام</option><option value="30" selected>آخر 30 يوم</option><option value="90">آخر 90 يوم</option></select></div>
+        <button class="btn" id="st-go">تحديث</button>
+      </div>
+    </div>
+    <div id="st-an" style="margin-top:12px"><span class="mut">جارٍ التحميل...</span></div>
+  </div>`;
+  async function load(){
+    const box = document.getElementById('st-an');
+    box.innerHTML = '<span class="mut">جارٍ التحميل...</span>';
+    const { data, error } = await sb.rpc('admin_stats', {p_days: +document.getElementById('st-days').value});
+    if (error) {
+      box.innerHTML = '<p class="empty">الإحصاءات التفصيلية محتاجة تشغيل ملف analytics.sql في Supabase أولًا.<br><span class="mut">' + esc(error.message) + '</span></p>';
+      return;
+    }
+    box.innerHTML = renderStats(data || {});
+  }
+  document.getElementById('st-go').onclick = load;
+  await load();
 }
 const fmt0 = n => new Intl.NumberFormat('ar-EG').format(n);
+const flagOf = cc => cc ? cc.toUpperCase().replace(/./g, ch => String.fromCodePoint(127397 + ch.charCodeAt())) : '🌐';
+const countryAr = cc => { try { return new Intl.DisplayNames(['ar'], {type:'region'}).of(cc) || cc; } catch(e){ return cc; } };
+function renderStats(d){
+  const countries = d.countries || [], daily = d.daily || [], contacts = d.contacts || [], top = d.top_listings || [];
+  const ph = +((contacts.find(c => c.kind === 'phone') || {}).clicks || 0);
+  const wa = +((contacts.find(c => c.kind === 'whatsapp') || {}).clicks || 0);
+  const maxV = Math.max(1, ...daily.map(x => +x.views || 0));
+  const days = d.days || 30;
+  return `<div>
+    <div class="stat"><b>${fmt0(d.visitors || 0)}</b>زائر (${fmt0(days)} يوم)</div>
+    <div class="stat"><b>${fmt0(d.views || 0)}</b>مشاهدة صفحة</div>
+    <div class="stat"><b>${fmt0(d.visitors_today || 0)}</b>زائر اليوم</div>
+    <div class="stat"><b>${fmt0(ph)}</b>ضغطة اتصال</div>
+    <div class="stat"><b>${fmt0(wa)}</b>ضغطة واتساب</div>
+    <div class="stat"><b>${fmt0((d.accounts || {}).new_7 || 0)}</b>حساب جديد (7 أيام)</div>
+  </div>
+  <h4 style="margin:16px 0 6px">آخر 14 يوم (المشاهدات)</h4>
+  <div style="display:flex;align-items:flex-end;gap:4px;height:110px;background:#f8fafc;border:1px solid var(--bd);border-radius:10px;padding:8px">
+    ${daily.map(x => `<div title="${x.day}: ${x.visitors} زائر / ${x.views} مشاهدة" style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%">
+      <div style="background:#0e7490;border-radius:4px 4px 0 0;height:${Math.max(3, Math.round((+x.views / maxV) * 100))}%"></div></div>`).join('') || '<span class="mut">لا توجد بيانات</span>'}
+  </div>
+  ${daily.length ? `<div class="mut" style="display:flex;justify-content:space-between;margin-top:4px"><span>${daily[0].day}</span><span>${daily[daily.length - 1].day}</span></div>` : ''}
+  <h4 style="margin:16px 0 6px">الزوار حسب الدولة</h4>
+  ${countries.length ? `<table><tr><th>الدولة</th><th>زوار</th><th>مشاهدات</th></tr>
+    ${countries.map(c => `<tr><td>${esc(countryAr(c.country))} <span class="mut">${esc(c.country || '')}</span></td><td>${fmt0(c.visitors)}</td><td>${fmt0(c.views)}</td></tr>`).join('')}</table>`
+    : '<p class="mut">مفيش بيانات دول لسه.</p>'}
+  <h4 style="margin:16px 0 6px">أكتر الإعلانات اللي اتواصل عليها</h4>
+  ${top.length ? `<table><tr><th>الإعلان</th><th>اتصال</th><th>واتساب</th><th>الإجمالي</th></tr>
+    ${top.map(t => `<tr><td><a href="index.html#/property/${t.property_id}" target="_blank">${esc(t.title || '')}</a></td><td>${fmt0(t.phone)}</td><td>${fmt0(t.whatsapp)}</td><td>${fmt0(t.total)}</td></tr>`).join('')}</table>`
+    : '<p class="mut">مفيش ضغطات تواصل في الفترة دي.</p>'}
+  <p class="mut" style="margin-top:12px">الأرقام تقريبية: الزوار والمشاهدات وضغطات التواصل بتُحسب من المتصفح، فمانع الإعلانات أو حجب الجافاسكريبت بيقلّلها، والـ VPN بيغيّر الدولة. عدد الحسابات المسجّلة من قاعدة البيانات فهو دقيق.</p>`;
+}
 
 // ---------- مراجعة الإعلانات ----------
 async function vReview(){
